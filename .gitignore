@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+private/
+uploads/
+exports/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+!design/architecture.png
+
+.idea
