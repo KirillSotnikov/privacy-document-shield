@@ -1,0 +1,43 @@
+digraph PDS {
+ graph [rankdir=TB, bgcolor="white", pad=.18, nodesep=.36, ranksep=.33, fontname="DejaVu Sans", fontsize=13, labelloc=t, label="Privacy Document Shield — proposed component architecture"];
+ node [shape=box, style="rounded,filled", fillcolor="#F0F4F8", color="#37536B", fontname="DejaVu Sans", fontsize=11, margin=".14,.08"];
+ edge [color="#465A6B", fontname="DejaVu Sans", fontsize=9, arrowsize=.7];
+ user [label="Document owner", shape=oval, fillcolor="white"];
+ source [label="Local JPG / PNG / PDF", shape=note, fillcolor="white"];
+ subgraph cluster_local {
+ label="Trusted device / browser origin — local processing only"; color="#627F92"; style="rounded,dashed"; fontsize=12;
+ intake [label="M1  File intake\nFormat and resource checks"];
+ render [label="M2  Renderer (worker)\nPDF.js / image decoder"];
+ ocr [label="M3  OCR (WASM worker)\nText + bounding regions"];
+ detect [label="M4  PII detector\nA: patterns | B: A + context"];
+ review [label="M5  Review editor\nApprove / add / edit / reject", fillcolor="#E6EFE5"];
+ sanitize [label="M6  Pixel sanitizer\nOverwrite approved regions"];
+ export [label="M7  Fresh PNG / PDF encoder\nNo source object graph"];
+ verify [label="M8  Output validator\nReopen bytes; inspect structure / pixels", fillcolor="#E6EFE5"];
+ session [label="M9  Ephemeral session\nIn-memory data; reset / errors", shape=box, fillcolor="#FAF5E8"];
+ gate [label="Release gate\nChecks pass?", shape=diamond, fillcolor="#FAF5E8", fontsize=10];
+ {rank=same; intake; session}
+ {rank=same; render; ocr; detect}
+ {rank=same; review; sanitize}
+ {rank=same; export; verify}
+ intake -> render [label="accepted bytes"];
+ render -> ocr [label="page pixels"];
+ ocr -> detect [label="OCR spans"];
+ detect -> review [label="candidates"];
+ render -> review [label="preview", constraint=false];
+ review -> sanitize [label="approved masks"];
+ render -> sanitize [label="source pixels", constraint=false];
+ sanitize -> export [label="masked pixels"];
+ export -> verify [label="new bytes"];
+ review -> verify [label="expected masks", constraint=false];
+ verify -> gate [label="findings"];
+ intake -> session [style=dashed, arrowhead=none, label="lifecycle"];
+ gate -> review [style=dashed, label="fail: correct / retry", constraint=false];
+ }
+ source -> intake [label="file selection"];
+ user -> review [label="explicit approval", constraint=false];
+ result [label="Local download + limitations", shape=note, fillcolor="white"];
+ gate -> result [label="pass: limited checks"];
+ result -> user [style=dashed, label="user decides sharing", constraint=false];
+ {rank=same; user; source}
+}
