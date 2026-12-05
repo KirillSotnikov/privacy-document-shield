@@ -1,0 +1,190 @@
+{
+  "version": "1.0",
+  "purpose": "synthetic development/demo only; not a held-out evaluation dataset",
+  "coordinate_system": "normalized top-left x/y/w/h, zero-based page; approximate text bounds from PDF layout; OCR boxes may differ",
+  "fixtures": [
+    {
+      "file": "demo_contact.png",
+      "role": "primary demo",
+      "pages": [
+        {
+          "index": 0,
+          "fields": [
+            {
+              "category": "email",
+              "value": "alex@example.com",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.352809,
+                "w": 0.301789,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "phone",
+              "value": "(202) 555-0142",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.428567,
+                "w": 0.234603,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "date",
+              "value": "1995-05-14",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.504324,
+                "w": 0.17548,
+                "h": 0.036432
+              }
+            }
+          ]
+        }
+      ],
+      "sha256": "68c64bf3b57028929a2cebb59813bffe2d0632b1cf6c9f676e2f1264bf8ee6b0"
+    },
+    {
+      "file": "demo_contact_alt.jpg",
+      "role": "alternate demo / prevent hardcoding",
+      "pages": [
+        {
+          "index": 0,
+          "fields": [
+            {
+              "category": "email",
+              "value": "jordan@example.org",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.352809,
+                "w": 0.31898,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "phone",
+              "value": "(415) 555-0136",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.428567,
+                "w": 0.234603,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "date",
+              "value": "1988-11-23",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.504324,
+                "w": 0.17548,
+                "h": 0.036432
+              }
+            }
+          ]
+        }
+      ],
+      "sha256": "5ef4640e5688de183c40adf58a0d8e091f7393c380fa9c4d5a6d4d371f67a4e9"
+    },
+    {
+      "file": "demo_two_pages.pdf",
+      "role": "optional multipage import",
+      "pages": [
+        {
+          "index": 0,
+          "fields": [
+            {
+              "category": "email",
+              "value": "alex@example.com",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.352809,
+                "w": 0.301789,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "phone",
+              "value": "(202) 555-0142",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.428567,
+                "w": 0.234603,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "date",
+              "value": "1995-05-14",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.504324,
+                "w": 0.17548,
+                "h": 0.036432
+              }
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "fields": [
+            {
+              "category": "email",
+              "value": "jordan@example.org",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.352809,
+                "w": 0.31898,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "phone",
+              "value": "(415) 555-0136",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.428567,
+                "w": 0.234603,
+                "h": 0.036432
+              }
+            },
+            {
+              "category": "date",
+              "value": "1988-11-23",
+              "expected_region_normalized": {
+                "x": 0.343137,
+                "y": 0.504324,
+                "w": 0.17548,
+                "h": 0.036432
+              }
+            }
+          ]
+        }
+      ],
+      "sha256": "b49ae1dae08f5247d931e3e41311b5252558caca202d1b672d6d8c13d5510556"
+    },
+    {
+      "file": "unsafe_overlay_control.pdf",
+      "role": "future negative export control",
+      "pages": [
+        {
+          "index": 0,
+          "fields": []
+        }
+      ],
+      "recoverable_hidden_values": [
+        "hidden@example.net"
+      ],
+      "expected_sanitization_verdict": "FAIL (if validator implemented)",
+      "sha256": "714b99adf8033a414f34d73881ad947366836f775257db2c084a6f9b54da1e8b"
+    },
+    {
+      "file": "corrupt_image.png",
+      "role": "intentionally malformed PNG",
+      "pages": [],
+      "expected_intake": "reject",
+      "sha256": "3409658bd379cbad03a0102c83b879e58cc76486f2090cc287fc783207f403f5"
+    }
+  ]
+}
