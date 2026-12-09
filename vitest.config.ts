@@ -21,6 +21,17 @@ export default defineConfig({
           hookTimeout: 120_000,
         },
       },
+      {
+        // Detection benchmark on the generated synthetic corpus (real OCR, cached).
+        // Not part of `npm test`; run with `npm run bench:detection`.
+        test: {
+          name: 'benchmark',
+          environment: 'node',
+          include: ['tests/benchmark/**/*.bench.test.ts'],
+          testTimeout: 600_000,
+          hookTimeout: 1_800_000,
+        },
+      },
     ],
   },
 });

@@ -150,3 +150,33 @@ export function normalizedToPixelRect(r: NormalizedRect, widthPx: number, height
   if (x1 <= x0 || y1 <= y0) throw new RangeError('Empty pixel rect');
   return { x0, y0, x1, y1 };
 }
+
+export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
+
+/**
+ * Resize a normalised rect by dragging one corner by (dx, dy) (page fractions).
+ * The opposite corner stays fixed; edges are clamped to the page and the rect
+ * never shrinks below MIN_RECT_SIZE or flips.
+ */
+export function resizeRect(start: NormalizedRect, corner: ResizeCorner, dx: number, dy: number): NormalizedRect {
+  if (![start.x, start.y, start.w, start.h, dx, dy].every(isNum)) throw new RangeError('Invalid resize');
+  let left = start.x;
+  let top = start.y;
+  let right = start.x + start.w;
+  let bottom = start.y + start.h;
+  if (corner === 'nw' || corner === 'sw') left = Math.min(right - MIN_RECT_SIZE, Math.max(0, left + dx));
+  if (corner === 'ne' || corner === 'se') right = Math.max(left + MIN_RECT_SIZE, Math.min(1, right + dx));
+  if (corner === 'nw' || corner === 'ne') top = Math.min(bottom - MIN_RECT_SIZE, Math.max(0, top + dy));
+  if (corner === 'sw' || corner === 'se') bottom = Math.max(top + MIN_RECT_SIZE, Math.min(1, bottom + dy));
+  return clampNormalizedRect({ x: left, y: top, w: right - left, h: bottom - top });
+}
+
+/** Rect spanned by two points (page fractions), clamped to the page. */
+export function rectFromPoints(ax: number, ay: number, bx: number, by: number): NormalizedRect {
+  const c = (v: number) => Math.min(1, Math.max(0, v));
+  const x0 = c(Math.min(ax, bx));
+  const y0 = c(Math.min(ay, by));
+  const x1 = c(Math.max(ax, bx));
+  const y1 = c(Math.max(ay, by));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}

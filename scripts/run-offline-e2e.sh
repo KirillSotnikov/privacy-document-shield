@@ -10,6 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 npm run build
+npm run build:test-faults
 exec unshare --map-root-user --net bash -c '
   ip link set lo up
   export PDS_EGRESS_BLOCKED=1

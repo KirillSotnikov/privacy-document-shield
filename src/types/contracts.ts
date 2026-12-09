@@ -10,6 +10,7 @@
  *   width/height. All UI overlays and masks are stored in this form so they are
  *   independent of display size, zoom and device pixel ratio.
  */
+import type { EntityType } from '../modules/detection/catalog';
 
 export interface PixelBox {
   x0: number;
@@ -72,11 +73,15 @@ export interface OcrPageResult {
   durationMs: number;
 }
 
-export type CandidateCategory = 'email' | 'phone' | 'date';
+/**
+ * Baseline detector (method A, pre-engine) — kept unchanged for comparison in
+ * the benchmark. The application uses the engine's `Candidate` below.
+ */
+export type BaselineCategory = 'email' | 'phone' | 'date';
 
-export interface Candidate {
+export interface BaselineCandidate {
   id: string;
-  category: CandidateCategory;
+  category: BaselineCategory;
   pageIndex: number;
   /** Union of the matched words' boxes, normalised to the page. */
   region: NormalizedRect;
@@ -103,5 +108,8 @@ export interface Mask {
   source: MaskSource;
   /** Candidate id when created from a suggestion. */
   candidateId?: string;
-  category?: CandidateCategory;
+  entityType?: EntityType;
 }
+
+/** Detection-engine candidate (see src/modules/detection/types.ts). */
+export type { Candidate } from '../modules/detection/types';

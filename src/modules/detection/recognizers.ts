@@ -13,7 +13,7 @@
  * Matching works on a reconstructed line string, so multi-token values such as
  * "(202) 555-0142" are found across separate OCR words.
  */
-import type { CandidateCategory } from '../../types/contracts';
+import type { BaselineCategory as CandidateCategory } from '../../types/contracts';
 
 export interface TextMatch {
   category: CandidateCategory;

@@ -14,7 +14,6 @@ import type { Mask, PixelBox } from '../../types/contracts';
 import type { ResourceLimits } from '../intake/limits';
 import type { LoadedDocument } from '../session/documentLoader';
 import { normalizedToPixelRect } from '../renderer/geometry';
-import { releaseCanvas } from '../renderer/image';
 import { loadPdfJs, pdfDocumentParams } from '../renderer/pdf';
 import { applyMasksRgba, rgbaToRgb } from '../sanitizer/sanitize';
 import { inspectWithPdfJs, type PdfDocLike } from '../validator/pdfjsInspect';
@@ -34,15 +33,23 @@ export interface ExportResult {
 
 export class ExportCancelledError extends Error {}
 
+export type ExportStage = 'applying' | 'encoding' | 'verifying';
+/** Deliberate defects for negative tests (test builds only). */
+export type ExportFault = 'skip-first-mask';
+
 export async function exportMaskedPdf(
   doc: LoadedDocument,
   masks: readonly Mask[],
   opts: {
     limits: ResourceLimits;
-    /** Canvas currently shown in the preview: never released by the exporter. */
-    displayedCanvas: HTMLCanvasElement | null;
-    onStage(stage: string): void;
+    onStage(stage: ExportStage, detail?: { page: number; pageCount: number }): void;
     isCancelled(): boolean;
+    /**
+     * TEST BUILDS ONLY (see testFaults.ts): simulate a sanitizer defect so the
+     * validator's blocking behaviour can be exercised end to end. Always
+     * undefined in the production bundle.
+     */
+    fault?: ExportFault;
   },
 ): Promise<ExportResult> {
   if (masks.length === 0) throw new SafeError('render-failed');
@@ -51,10 +58,11 @@ export async function exportMaskedPdf(
     if (opts.isCancelled()) throw new ExportCancelledError();
   };
 
+  const firstMaskedPage = Math.min(...masks.map((m) => m.pageIndex));
   const encoded: EncodedPage[] = [];
   const expected: ExpectedPage[] = [];
   for (let i = 0; i < doc.pageCount; i++) {
-    opts.onStage(`Rendering and masking page ${i + 1} of ${doc.pageCount}`);
+    opts.onStage('applying', { page: i + 1, pageCount: doc.pageCount });
     const page = await doc.getPage(i);
     try {
       check();
@@ -64,7 +72,9 @@ export async function exportMaskedPdf(
       const rects: PixelBox[] = masks
         .filter((m) => m.pageIndex === i)
         .map((m) => normalizedToPixelRect(m.region, page.widthPx, page.heightPx));
-      const rgb = rgbaToRgb(applyMasksRgba(rgba, page.widthPx, page.heightPx, rects), page.widthPx, page.heightPx);
+      // Fault injection (test builds only): the expectations keep every rect, so the validator must catch it.
+      const burned = opts.fault === 'skip-first-mask' && i === firstMaskedPage ? rects.slice(1) : rects;
+      const rgb = rgbaToRgb(applyMasksRgba(rgba, page.widthPx, page.heightPx, burned), page.widthPx, page.heightPx);
       encoded.push({
         widthPx: page.widthPx,
         heightPx: page.heightPx,
@@ -74,16 +84,16 @@ export async function exportMaskedPdf(
       });
       expected.push({ widthPx: page.widthPx, heightPx: page.heightPx, widthPt: page.widthPt, heightPt: page.heightPt, maskRects: rects });
     } finally {
-      if (page.canvas !== opts.displayedCanvas) releaseCanvas(page.canvas);
+      doc.releasePage(page);
     }
     check();
   }
 
-  opts.onStage('Encoding a new PDF');
+  opts.onStage('encoding');
   const bytes = buildImagePdf(encoded);
   check();
 
-  opts.onStage('Validating the exported file');
+  opts.onStage('verifying');
   const checks = await validateStructureAndPixels(bytes, expected, inflate);
   check();
   const pdfjs = await loadPdfJs();

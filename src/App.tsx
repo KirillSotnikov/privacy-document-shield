@@ -1,244 +1,537 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { Candidate, RenderedPage } from './types/contracts';
+/**
+ * Privacy Document Shield — application shell.
+ *
+ * State is split by concern (see docs/UX_IMPLEMENTATION_REPORT.md §3):
+ *  - document session: LoadedDocument (ref + state), DocInfo, generation guard
+ *  - page rendering:   PageView components (lazy preview rasters, local state)
+ *  - scanning:         ScanController (sequential OCR + detection) → processing reducer
+ *  - draft redactions + approval + undo/redo: review reducer
+ *  - export/verification: exportState + object URL (revoked on change/reset)
+ *
+ * Every async callback checks the generation captured when it started, so a
+ * reset, a cancel or a newly opened document can never receive stale results.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { NormalizedRect } from './types/contracts';
 import { DEFAULT_LIMITS } from './modules/intake/limits';
 import { toSafeError } from './modules/intake/errors';
-import { checkAggregateBudget, loadDocument, type LoadedDocument } from './modules/session/documentLoader';
+import { loadDocument, type LoadedDocument } from './modules/session/documentLoader';
 import { createGenerationGuard } from './modules/session/generation';
+import { initialProcessingState, processingReducer, summarizeProcessing } from './modules/session/processing';
+import { ScanController } from './modules/session/scanController';
 import { releaseCanvas } from './modules/renderer/image';
 import { OcrCancelledError, OcrEngine } from './modules/ocr/ocrEngine';
-import { detectCandidates } from './modules/detection/detect';
-import { exportGate, initialReviewState, reviewReducer, type ReviewAction } from './modules/review/review';
+import { applyProfile, createEngine, PROFILES, type DetectionProfile } from './modules/detection';
+import { analyzeOcrPage, type PageAnalysis } from './modules/detection/pagePipeline';
+import { searchPages } from './modules/detection/search';
+import type { Candidate, DocumentFinding } from './modules/detection/types';
+import { BarcodeScanner } from './modules/visual/barcodeScanner';
+import {
+  approvalStatus,
+  exportGate,
+  initialReviewState,
+  reviewCounts,
+  reviewReducer,
+  selectedMasks,
+  type Redaction,
+  type ReviewAction,
+} from './modules/review/review';
 import { ExportCancelledError, exportMaskedPdf } from './modules/exporter/exportMaskedPdf';
-import { FilePicker } from './components/FilePicker';
-import { DocumentPreview } from './components/DocumentPreview';
-import { OcrPanel, type PageOcrState } from './components/OcrPanel';
-import { CandidateList } from './components/CandidateList';
-import { ReviewPanel } from './components/ReviewPanel';
-import { ExportPanel, type ExportState } from './components/ExportPanel';
-import { KIND_LABEL, formatBytes } from './components/labels';
+import { redactedFileName } from './modules/exporter/filename';
+import { activeTestFault } from './modules/exporter/testFaults';
+import { AppHeader } from './components/AppHeader';
+import { UploadScreen } from './components/UploadScreen';
+import { DocumentInfoBar, type DocInfo } from './components/DocumentInfoBar';
+import { PageSidebar } from './components/PageSidebar';
+import { DocumentViewer, type NavRequest } from './components/DocumentViewer';
+import { SensitivePanel } from './components/SensitivePanel';
+import { ReviewDialog, type ExportState } from './components/ReviewDialog';
+import { HelpDialog } from './components/HelpDialog';
+import { ProfileDialog } from './components/ProfileDialog';
+import { isLowConfidence } from './components/SensitivePanel';
+import type { SearchOutcome } from './components/FindRedact';
+import { Modal } from './components/Modal';
+import { Toasts, type Toast } from './components/Toasts';
+import type { Tool, ViewMode } from './components/RedactionLayer';
+import { KIND_LABEL, plural } from './components/labels';
+import { IconPanelLeft, IconPanelRight } from './components/icons';
 
-interface DocMeta {
-  kind: LoadedDocument['kind'];
-  pageCount: number;
-  fileSizeBytes: number;
-}
-
-type Phase = 'empty' | 'loading' | 'ready' | 'error';
-
-interface ViewState {
-  phase: Phase;
-  errorMessage: string | null;
-  doc: DocMeta | null;
-  page: RenderedPage | null;
-  pageLoading: boolean;
-  /** OCR/detection state per zero-based page index. */
-  ocr: Record<number, PageOcrState>;
-}
-
-const EMPTY: ViewState = { phase: 'empty', errorMessage: null, doc: null, page: null, pageLoading: false, ocr: {} };
 const limits = DEFAULT_LIMITS;
+/** Thumbnail width in device pixels. */
+const THUMB_PX = 168;
+
+type Phase = 'empty' | 'loading' | 'open';
+type DialogName = 'none' | 'review' | 'confirm-new' | 'help' | 'profile';
+
+/** Stateless detection engine shared by all sessions (holds no document data). */
+const detectionEngine = createEngine();
+
+/** Start a download of an object URL without a second click. */
+function triggerDownload(url: string, fileName: string) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
 
 export default function App() {
   const guard = useRef(createGenerationGuard());
-  const engineRef = useRef<OcrEngine | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const docRef = useRef<LoadedDocument | null>(null);
-  const pageRef = useRef<RenderedPage | null>(null);
-  const [view, setView] = useState<ViewState>(EMPTY);
-  const [review, dispatchReviewRaw] = useReducer(reviewReducer, initialReviewState);
-  const [exportState, setExportState] = useState<ExportState>({ status: 'idle' });
+  const scanRef = useRef<ScanController | null>(null);
+  const engineRef = useRef<OcrEngine | null>(null);
+  const thumbsRef = useRef<HTMLCanvasElement[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const exportTokenRef = useRef(0);
   const exportUrlRef = useRef<string | null>(null);
-  const [selectedMaskId, setSelectedMaskId] = useState<string | null>(null);
+  const exportBusyRef = useRef(false);
+  const toastId = useRef(0);
+  /** Per-page detection results (text for search, profile-independent candidates). Memory only; cleared on reset. */
+  const analysisRef = useRef(new Map<number, PageAnalysis>());
+  const barcodeRef = useRef<BarcodeScanner | null>(null);
+  const profileRef = useRef<DetectionProfile>(PROFILES.general);
+
+  const [phase, setPhase] = useState<Phase>('empty');
+  const [sessionId, setSessionId] = useState(0);
+  const [intakeError, setIntakeError] = useState<string | null>(null);
+  const [doc, setDoc] = useState<LoadedDocument | null>(null);
+  const [docInfo, setDocInfo] = useState<DocInfo | null>(null);
+  const [thumbs, setThumbs] = useState<(HTMLCanvasElement | null)[]>([]);
+  const [processing, dispatchProcessing] = useReducer(processingReducer, initialProcessingState);
+  const [review, dispatchReview] = useReducer(reviewReducer, initialReviewState);
+  const [exportState, setExportState] = useState<ExportState>({ status: 'idle' });
+  const [activeIdRaw, setActiveId] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>('select');
+  const [viewMode, setViewMode] = useState<ViewMode>('review');
+  const [currentPage, setCurrentPage] = useState(0);
+  const [nav, setNav] = useState<NavRequest | null>(null);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [dialog, setDialog] = useState<DialogName>('none');
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const [announcement, setAnnouncement] = useState('');
   const [inputKey, setInputKey] = useState(0);
+  const [profile, setProfile] = useState<DetectionProfile>(PROFILES.general);
+  const [showLow, setShowLow] = useState(false);
+  const [docFindings, setDocFindings] = useState<DocumentFinding[]>([]);
+  const [pageFindings, setPageFindings] = useState<Record<number, DocumentFinding[]>>({});
+  /** Find & Redact matches the user chose to redact (they are not part of any scanned page's results). */
+  const [searchCandidates, setSearchCandidates] = useState<Candidate[]>([]);
 
-  /** Invalidate any running export and revoke a finished export's download URL. */
+  const summary = useMemo(() => summarizeProcessing(processing), [processing]);
+  const counts = useMemo(() => reviewCounts(review), [review]);
+  const approval = approvalStatus(review);
+  const gate = exportGate(review, summary);
+  const candidates = useMemo(() => {
+    const m = new Map<string, Candidate>();
+    for (const p of processing.pages) for (const c of p.candidates) m.set(c.id, c);
+    for (const c of searchCandidates) m.set(c.id, c);
+    return m;
+  }, [processing, searchCandidates]);
+  const findings = useMemo(
+    () => [...docFindings, ...Object.keys(pageFindings).sort((a, b) => +a - +b).flatMap((k) => pageFindings[+k]!)],
+    [docFindings, pageFindings],
+  );
+  // Less likely, unselected suggestions are kept off the page unless the user asks to see them.
+  const visibleRedactions = useMemo(
+    () => (showLow ? review.redactions : review.redactions.filter((r) => r.selected || !isLowConfidence(r, candidates))),
+    [review.redactions, candidates, showLow],
+  );
+
+  // The editing selection only refers to redactions that still exist (undo/delete may remove them).
+  const activeId = activeIdRaw && review.redactions.some((r) => r.id === activeIdRaw) ? activeIdRaw : null;
+
+  // Latest values for callbacks that must not be recreated on every change.
+  const latest = useRef({ review, summary, docInfo, gate });
+  useLayoutEffect(() => {
+    latest.current = { review, summary, docInfo, gate };
+  });
+
+  const announce = useCallback((text: string) => setAnnouncement(text), []);
+  const toast = useCallback((tone: Toast['tone'], text: string) => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-2), { id, tone, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+  }, []);
+
+  /* ---------------------------------------------------------------------- */
+  /* Session lifecycle                                                      */
+  /* ---------------------------------------------------------------------- */
+
+  /** Invalidate any running export and revoke a finished export's object URL. */
   const clearExport = useCallback(() => {
     exportTokenRef.current++;
+    exportBusyRef.current = false;
     if (exportUrlRef.current) URL.revokeObjectURL(exportUrlRef.current);
     exportUrlRef.current = null;
     setExportState({ status: 'idle' });
   }, []);
 
-  /** Every review change invalidates an existing export (it no longer matches the approved masks). */
-  const dispatchReview = useCallback(
-    (action: ReviewAction) => {
-      if (action.type !== 'approve') clearExport();
-      dispatchReviewRaw(action);
-    },
-    [clearExport],
-  );
-
   /** Synchronously detach and release everything owned by the current session. */
   const teardown = useCallback(() => {
     clearExport();
-    abortRef.current?.abort();
-    abortRef.current = null;
+    scanRef.current?.dispose();
+    scanRef.current = null;
     const engine = engineRef.current;
     engineRef.current = null;
     void engine?.terminate();
-    releaseCanvas(pageRef.current?.canvas);
-    pageRef.current = null;
-    const doc = docRef.current;
+    thumbsRef.current.forEach(releaseCanvas);
+    thumbsRef.current = [];
+    analysisRef.current.clear();
+    barcodeRef.current?.dispose();
+    barcodeRef.current = null;
+    const d = docRef.current;
     docRef.current = null;
-    void doc?.dispose();
+    void d?.dispose();
   }, [clearExport]);
 
   useEffect(() => teardown, [teardown]);
+
+  // A file dropped outside the drop area must never make the browser navigate
+  // away from the app (which would discard an open review).
+  useEffect(() => {
+    const block = (e: DragEvent) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault();
+    };
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => {
+      window.removeEventListener('dragover', block);
+      window.removeEventListener('drop', block);
+    };
+  }, []);
+
+  const clearUi = useCallback(() => {
+    dispatchReview({ type: 'reset' });
+    dispatchProcessing({ type: 'reset' });
+    setDoc(null);
+    setDocInfo(null);
+    setThumbs([]);
+    setActiveId(null);
+    setTool('select');
+    setViewMode('review');
+    setCurrentPage(0);
+    setNav(null);
+    setDialog('none');
+    setShowLow(false);
+    setDocFindings([]);
+    setPageFindings({});
+    setSearchCandidates([]);
+  }, []);
 
   const resetSession = useCallback(
     (message: string) => {
       guard.current.next();
       teardown();
-      dispatchReview({ type: 'reset' });
-      setSelectedMaskId(null);
-      setView(EMPTY);
-      setInputKey((k) => k + 1); // clears the file input's selection
-      setAnnouncement(message);
+      clearUi();
+      setPhase('empty');
+      setIntakeError(null);
+      setInputKey((k) => k + 1);
+      announce(message);
     },
-    [teardown, dispatchReview],
+    [teardown, clearUi, announce],
+  );
+
+  const startThumbnails = useCallback(async (d: LoadedDocument, gen: number) => {
+    const width = Math.round(THUMB_PX * Math.min(2, window.devicePixelRatio || 1));
+    for (let i = 0; i < d.pageCount; i++) {
+      if (!guard.current.isCurrent(gen)) return;
+      try {
+        const c = await d.renderPreview(i, width);
+        if (!guard.current.isCurrent(gen)) return releaseCanvas(c);
+        c.className = 'thumb-canvas';
+        thumbsRef.current.push(c);
+        setThumbs((t) => {
+          const next = t.slice();
+          next[i] = c;
+          return next;
+        });
+      } catch {
+        // A missing thumbnail is cosmetic; the page itself reports render errors.
+      }
+    }
+  }, []);
+
+  const startScan = useCallback(
+    (d: LoadedDocument, gen: number) => {
+      const engine = (engineRef.current ??= new OcrEngine());
+      const live = () => guard.current.isCurrent(gen);
+      const scan = new ScanController(
+        {
+          getPage: (i) => d.getPage(i),
+          releasePage: (p) => d.releasePage(p),
+          recognize: (page, o) =>
+            engine.run(page.canvas, page.pageIndex, {
+              signal: o.signal,
+              timeoutMs: limits.ocrTimeoutMs,
+              onProgress: (p) => o.onProgress(p.status, p.progress),
+            }),
+          detect: async (r, page) => {
+            // Native PDF text (exact characters) is used only where OCR corroborates it is visible.
+            const native = d.kind === 'pdf' ? await d.nativeText(r.pageIndex).catch(() => null) : null;
+            const extraFindings: DocumentFinding[] = [];
+            if (d.kind === 'pdf' && native === null) {
+              extraFindings.push({ id: `native-p${r.pageIndex}`, kind: 'native-text', status: 'failed', pageIndex: r.pageIndex, label: `Embedded text on page ${r.pageIndex + 1}`, detail: 'The embedded text could not be read; only the visible (OCR) text was checked.' });
+            }
+            let visual: Awaited<ReturnType<BarcodeScanner['scan']>> = [];
+            try {
+              visual = await (barcodeRef.current ??= new BarcodeScanner()).scan(page);
+            } catch {
+              extraFindings.push({ id: `barcode-p${r.pageIndex}`, kind: 'barcode-check', status: 'failed', pageIndex: r.pageIndex, label: `QR code and barcode check on page ${r.pageIndex + 1}`, detail: 'This page could not be checked for QR codes or barcodes. Look for them yourself.' });
+            }
+            if (!live()) return [];
+            const analysis = analyzeOcrPage(detectionEngine, r, { native, visual });
+            analysisRef.current.set(r.pageIndex, analysis);
+            setPageFindings((f) => ({ ...f, [r.pageIndex]: [...analysis.findings, ...extraFindings] }));
+            return applyProfile(analysis.analyzed, profileRef.current);
+          },
+          isCancellation: (e) => e instanceof OcrCancelledError,
+        },
+        {
+          onPageStarted: (i) => {
+            if (live()) dispatchProcessing({ type: 'page-started', pageIndex: i });
+          },
+          onPageProgress: (i, stage, progress) => {
+            if (live()) dispatchProcessing({ type: 'page-progress', pageIndex: i, stage, progress });
+          },
+          onPageDone: (i, candidates, s) => {
+            if (!live()) return;
+            dispatchProcessing({ type: 'page-done', pageIndex: i, candidates, summary: s });
+            dispatchReview({ type: 'add-suggestions', candidates });
+          },
+          onPageFailed: (i, message) => {
+            if (!live()) return;
+            dispatchProcessing({ type: 'page-failed', pageIndex: i, message });
+            announce(`Page ${i + 1} could not be scanned. ${message}`);
+          },
+          onIdle: () => undefined,
+        },
+      );
+      scanRef.current = scan;
+      scan.enqueue(Array.from({ length: d.pageCount }, (_, i) => i));
+    },
+    [announce],
   );
 
   const handleFile = useCallback(
     async (file: File) => {
       const gen = guard.current.next();
       teardown();
-      dispatchReview({ type: 'reset' });
-      setSelectedMaskId(null);
-      setView({ ...EMPTY, phase: 'loading' });
-      setAnnouncement('Checking and decoding the document…');
-      let doc: LoadedDocument | null = null;
+      clearUi();
+      setPhase('loading');
+      setIntakeError(null);
+      announce('Preparing document…');
+      let d: LoadedDocument | null = null;
       try {
-        doc = await loadDocument(file, limits);
-        if (!guard.current.isCurrent(gen)) return void doc.dispose();
-        const page = await doc.getPage(0);
-        if (!guard.current.isCurrent(gen)) {
-          releaseCanvas(page.canvas);
-          return void doc.dispose();
-        }
-        docRef.current = doc;
-        pageRef.current = page;
-        setView({
-          ...EMPTY,
-          phase: 'ready',
-          doc: { kind: doc.kind, pageCount: doc.pageCount, fileSizeBytes: doc.fileSizeBytes },
-          page,
-        });
-        setAnnouncement(`Document loaded: ${KIND_LABEL[doc.kind]}, ${doc.pageCount} page(s).`);
+        d = await loadDocument(file, limits);
+        if (!guard.current.isCurrent(gen)) return void d.dispose();
+        const pageSizes = [];
+        for (let i = 0; i < d.pageCount; i++) pageSizes.push(await d.getPageSize(i));
+        if (!guard.current.isCurrent(gen)) return void d.dispose();
+        docRef.current = d;
+        setDoc(d);
+        setSessionId(gen);
+        setDocInfo({ name: file.name, kind: d.kind, pageCount: d.pageCount, fileSizeBytes: d.fileSizeBytes, pageSizes });
+        dispatchProcessing({ type: 'init', pageCount: d.pageCount });
+        void d
+          .inspectHiddenContent()
+          .then((f) => {
+            if (guard.current.isCurrent(gen)) setDocFindings(f);
+          })
+          .catch(() => {
+            if (guard.current.isCurrent(gen))
+              setDocFindings([{ id: 'inspect-failed', kind: 'inspection', status: 'failed', label: 'Hidden content check', detail: 'Metadata and hidden content could not be checked.' }]);
+          });
+        setLeftOpen(d.pageCount > 1 && window.innerWidth >= 960);
+        setRightOpen(true);
+        setPhase('open');
+        announce(`Document opened: ${KIND_LABEL[d.kind]}, ${plural(d.pageCount, 'page')}. Scanning started.`);
+        void startThumbnails(d, gen);
+        startScan(d, gen);
       } catch (err) {
-        if (doc && docRef.current !== doc) void doc.dispose();
+        if (d && docRef.current !== d) void d.dispose();
         if (!guard.current.isCurrent(gen)) return;
         const safe = toSafeError(err, 'read-failed');
-        setView({ ...EMPTY, phase: 'error', errorMessage: safe.message });
-        setAnnouncement(safe.message);
+        setPhase('empty');
+        setIntakeError(safe.message);
+        announce(safe.message);
         setInputKey((k) => k + 1);
       }
     },
-    [teardown, dispatchReview],
+    [teardown, clearUi, announce, startThumbnails, startScan],
   );
 
-  const setPageOcr = (pageIndex: number, s: PageOcrState) =>
-    setView((v) => ({ ...v, ocr: { ...v.ocr, [pageIndex]: s } }));
+  /* ---------------------------------------------------------------------- */
+  /* Scanning                                                               */
+  /* ---------------------------------------------------------------------- */
 
-  const runOcr = useCallback(async () => {
-    const page = pageRef.current;
-    if (!page || abortRef.current) return;
-    const gen = guard.current.current();
-    const ac = new AbortController();
-    abortRef.current = ac;
-    const engine = (engineRef.current ??= new OcrEngine());
-    const pageIndex = page.pageIndex;
-    const live = () => guard.current.isCurrent(gen) && !ac.signal.aborted;
-    setPageOcr(pageIndex, { status: 'running', stage: '', progress: 0 });
-    setAnnouncement('Text recognition started.');
-    try {
-      const result = await engine.run(page.canvas, pageIndex, {
-        signal: ac.signal,
-        timeoutMs: limits.ocrTimeoutMs,
-        onProgress: (p) => {
-          if (live()) setPageOcr(pageIndex, { status: 'running', stage: p.status, progress: p.progress });
-        },
-      });
-      if (!live()) return;
-      const candidates = detectCandidates(result);
-      // Keep only the summary and candidates; the full word list (raw text) is dropped here.
-      setPageOcr(pageIndex, {
-        status: 'done',
-        candidates,
-        summary: {
-          wordCount: result.words.length,
-          lineCount: result.lines.length,
-          meanConfidence: result.meanConfidence,
-          durationMs: result.durationMs,
-        },
-      });
-      setAnnouncement(`Recognition complete: ${candidates.length} candidate(s) on page ${pageIndex + 1}.`);
-    } catch (err) {
-      if (!guard.current.isCurrent(gen)) return;
-      if (err instanceof OcrCancelledError) {
-        setPageOcr(pageIndex, { status: 'cancelled' });
-        setAnnouncement('Text recognition cancelled.');
-      } else {
-        const safe = toSafeError(err, 'ocr-failed');
-        setPageOcr(pageIndex, { status: 'error', message: safe.message });
-        setAnnouncement(safe.message);
+  const cancelScan = useCallback(() => {
+    if (!scanRef.current?.running) return;
+    scanRef.current.cancel();
+    dispatchProcessing({ type: 'cancelled' });
+    announce('Scanning stopped. Pages that were not scanned are listed in the side panel.');
+  }, [announce]);
+
+  const retryPages = useCallback((pages: number[]) => {
+    dispatchProcessing({ type: 'retry', pageIndexes: pages });
+    scanRef.current?.enqueue(pages);
+  }, []);
+
+  // Completion notice when a scan run ends.
+  const wasScanning = useRef(false);
+  useEffect(() => {
+    if (phase !== 'open') {
+      wasScanning.current = false;
+      return;
+    }
+    if (wasScanning.current && !summary.inProgress) {
+      const found = latest.current.review.redactions.filter((r) => r.source === 'candidate').length;
+      const text = summary.complete
+        ? `${summary.done} of ${summary.total} ${summary.total === 1 ? 'page' : 'pages'} scanned · ${plural(found, 'potentially sensitive field')} found.`
+        : `Scanning finished with ${summary.done} of ${summary.total} pages scanned. Check the pages listed in the side panel.`;
+      toast(summary.complete ? 'success' : 'error', text);
+      announce(text);
+    }
+    wasScanning.current = summary.inProgress;
+  }, [phase, summary.inProgress, summary.complete, summary.done, summary.total, toast, announce]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Review                                                                 */
+  /* ---------------------------------------------------------------------- */
+
+  // Any change to the redaction set withdraws a finished or running export.
+  const lastRevision = useRef(review.revision);
+  useEffect(() => {
+    if (lastRevision.current === review.revision) return;
+    lastRevision.current = review.revision;
+    clearExport();
+  }, [review.revision, clearExport]);
+
+  const onActivate = useCallback((id: string | null) => setActiveId(id), []);
+  const onUpdate = useCallback((id: string, region: NormalizedRect) => dispatchReview({ type: 'update', id, region }), []);
+  const onAddManual = useCallback(
+    (pageIndex: number, region: NormalizedRect) => {
+      const id = `m${latest.current.review.nextId}`;
+      dispatchReview({ type: 'add-manual', pageIndex, region });
+      setActiveId(id);
+      announce(`Manual redaction added on page ${pageIndex + 1}.`);
+    },
+    [announce],
+  );
+  const onSetSelected = useCallback(
+    (id: string, selected: boolean) => dispatchReview({ type: 'set-selected', ids: [id], selected }),
+    [],
+  );
+  const onRemove = useCallback(
+    (id: string) => {
+      const r = latest.current.review.redactions.find((x) => x.id === id);
+      dispatchReview({ type: 'remove', id });
+      if (r?.source === 'manual') {
+        setActiveId(null);
+        announce('Manual redaction deleted.');
+      } else if (r) announce('Suggestion kept visible. You can restore it at any time.');
+    },
+    [announce],
+  );
+  const onNavigate = useCallback((r: Redaction) => {
+    setActiveId(r.id);
+    setNav({ pageIndex: r.pageIndex, region: r.region, nonce: Date.now() });
+  }, []);
+  const goToPage = useCallback((pageIndex: number) => setNav({ pageIndex, nonce: Date.now() }), []);
+
+  /** Profile change: recompute default selection from cached analysis (no OCR, no recognizers). */
+  const applyDetectionProfile = useCallback(
+    (p: DetectionProfile) => {
+      profileRef.current = p;
+      setProfile(p);
+      setDialog('none');
+      const byPage = new Map<number, Candidate[]>();
+      for (const [i, a] of analysisRef.current) byPage.set(i, applyProfile(a.analyzed, p));
+      dispatchProcessing({ type: 'replace-candidates', byPage });
+      dispatchReview({ type: 'replace-suggestions', candidates: [...byPage.values()].flat() });
+      announce(`Profile changed to ${p.name}. Automatic selection was updated; your own choices were kept.`);
+    },
+    [announce],
+  );
+
+  const onSearch = useCallback((query: string, wholeWord: boolean): SearchOutcome => {
+    const pages = [...analysisRef.current.values()].sort((a, b) => a.pageIndex - b.pageIndex);
+    const matches = searchPages(pages.flatMap((a) => a.textPages), query, { wholeWord });
+    const scanned = new Set(pages.map((a) => a.pageIndex));
+    const total = latest.current.summary.total;
+    return {
+      matches,
+      notSearched: Array.from({ length: total }, (_, i) => i).filter((i) => !scanned.has(i)),
+      degraded: pages.filter((a) => a.quality.degraded).map((a) => a.pageIndex),
+    };
+  }, []);
+  const onSearchNavigate = useCallback((c: Candidate) => setNav({ pageIndex: c.pageIndex, region: c.region, nonce: Date.now() }), []);
+  const onRedactMatches = useCallback(
+    (cs: Candidate[]) => {
+      setSearchCandidates((prev) => [...prev, ...cs.filter((c) => !prev.some((p) => p.id === c.id))]);
+      dispatchReview({ type: 'add-search-results', candidates: cs });
+      announce(`${plural(cs.length, 'match', 'matches')} added to the redactions.`);
+    },
+    [announce],
+  );
+  const undo = useCallback(() => dispatchReview({ type: 'undo' } satisfies ReviewAction), []);
+  const redo = useCallback(() => dispatchReview({ type: 'redo' } satisfies ReviewAction), []);
+  const onCurrentPage = useCallback((i: number) => setCurrentPage(i), []);
+
+  // Keyboard shortcuts (never while typing in a field or while a dialog is open).
+  useEffect(() => {
+    if (phase !== 'open') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (dialog !== 'none' || e.defaultPrevented) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && !e.altKey && (key === 'z' || key === 'y')) {
+        e.preventDefault();
+        dispatchReview({ type: key === 'y' || e.shiftKey ? 'redo' : 'undo' });
+      } else if (e.key === 'Escape') {
+        if (tool === 'redact') setTool('select');
+        else setActiveId(null);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && activeId && viewMode === 'review' && !mod) {
+        e.preventDefault();
+        onRemove(activeId);
       }
-    } finally {
-      if (abortRef.current === ac) abortRef.current = null;
-    }
-  }, []);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, dialog, tool, activeId, viewMode, onRemove]);
 
-  const cancelOcr = useCallback(() => {
-    const ac = abortRef.current;
-    if (!ac) return;
-    const pageIndex = pageRef.current?.pageIndex ?? 0;
-    // Invalidate the run: any late callback from it is ignored.
-    guard.current.next();
-    abortRef.current = null;
-    ac.abort();
-    engineRef.current = null; // engine.run() terminates the worker on abort
-    setPageOcr(pageIndex, { status: 'cancelled' });
-    setAnnouncement('Text recognition cancelled.');
-  }, []);
+  /* ---------------------------------------------------------------------- */
+  /* Export                                                                 */
+  /* ---------------------------------------------------------------------- */
 
-  const goToPage = useCallback(async (pageIndex: number) => {
-    const doc = docRef.current;
-    if (!doc || abortRef.current || pageIndex < 0 || pageIndex >= doc.pageCount) return;
-    const gen = guard.current.next();
-    setSelectedMaskId(null);
-    setView((v) => ({ ...v, pageLoading: true }));
-    try {
-      const page = await doc.getPage(pageIndex);
-      if (!guard.current.isCurrent(gen)) return releaseCanvas(page.canvas);
-      const prev = pageRef.current;
-      checkAggregateBudget(prev ? [prev] : [], page, limits);
-      pageRef.current = page;
-      setView((v) => ({ ...v, page, pageLoading: false }));
-      if (prev && prev.canvas !== page.canvas) releaseCanvas(prev.canvas);
-      setAnnouncement(`Showing page ${pageIndex + 1} of ${doc.pageCount}.`);
-    } catch (err) {
-      if (!guard.current.isCurrent(gen)) return;
-      const safe = toSafeError(err, 'render-failed');
-      setView((v) => ({ ...v, pageLoading: false }));
-      setAnnouncement(safe.message);
-    }
-  }, []);
-
-  const handleExport = useCallback(async () => {
-    const doc = docRef.current;
-    if (!doc) return;
+  const startExport = useCallback(async () => {
+    const d = docRef.current;
+    const { review: rv, summary: sm, docInfo: info } = latest.current;
+    if (!d || !info || exportBusyRef.current) return; // duplicate exports are ignored
+    if (!exportGate(rv, sm).available) return;
+    exportBusyRef.current = true;
+    if (exportUrlRef.current) URL.revokeObjectURL(exportUrlRef.current);
+    exportUrlRef.current = null;
     const gen = guard.current.current();
     const token = ++exportTokenRef.current;
     const live = () => guard.current.isCurrent(gen) && exportTokenRef.current === token;
-    setExportState({ status: 'running', stage: 'Starting export' });
-    setAnnouncement('Export started.');
+    const masks = selectedMasks(rv);
+    setDialog('review');
+    setExportState({ status: 'running', stage: 'applying', page: 1, pageCount: d.pageCount });
+    announce('Export started. Applying redactions…');
     try {
-      const result = await exportMaskedPdf(doc, review.masks, {
+      const result = await exportMaskedPdf(d, masks, {
         limits,
-        displayedCanvas: pageRef.current?.canvas ?? null,
-        onStage: (stage) => {
-          if (live()) setExportState({ status: 'running', stage });
+        fault: activeTestFault(),
+        onStage: (stage, det) => {
+          if (!live()) return;
+          setExportState({ status: 'running', stage, page: det?.page ?? 0, pageCount: det?.pageCount ?? d.pageCount });
+          if (stage === 'verifying') announce('Checking exported file…');
         },
         isCancelled: () => !live(),
       });
@@ -246,189 +539,244 @@ export default function App() {
       if (result.passed) {
         const url = URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: 'application/pdf' }));
         exportUrlRef.current = url;
+        const fileName = redactedFileName(info.name);
         setExportState({
-          status: 'passed',
+          status: 'done',
           url,
+          fileName,
           size: result.bytes.length,
           pageCount: result.pageCount,
           maskCount: result.maskCount,
           checks: result.checks,
         });
-        setAnnouncement('Export ready: all output checks passed.');
+        triggerDownload(url, fileName);
+        announce('Export finished. All output checks passed and the download has started.');
       } else {
         setExportState({ status: 'failed', checks: result.checks });
-        setAnnouncement('Export blocked: an output check failed.');
+        announce('Export blocked: a mandatory output check failed. Nothing was downloaded.');
       }
     } catch (err) {
       if (!live() || err instanceof ExportCancelledError) return;
       const safe = toSafeError(err, 'render-failed');
-      setExportState({ status: 'error', message: `Export failed. ${safe.message}` });
-      setAnnouncement('Export failed.');
+      setExportState({ status: 'error', message: `Export failed. ${safe.message} Nothing was downloaded.` });
+      announce('Export failed. Nothing was downloaded.');
+    } finally {
+      if (exportTokenRef.current === token) exportBusyRef.current = false;
     }
-  }, [review.masks]);
+  }, [announce]);
 
-  const page = view.page;
-  const pageIndex = page?.pageIndex ?? 0;
-  const pageOcr: PageOcrState = view.ocr[pageIndex] ?? { status: 'idle' };
-  const ocrRunning = pageOcr.status === 'running';
+  /** Primary action: export directly when confirmed, otherwise open the review step first. */
+  const onExportAction = useCallback(() => {
+    if (latest.current.gate.available) void startExport();
+    else setDialog('review');
+  }, [startExport]);
+
+  /* ---------------------------------------------------------------------- */
+  /* New document                                                           */
+  /* ---------------------------------------------------------------------- */
+
+  const openPicker = useCallback(() => fileInputRef.current?.click(), []);
+  const onNewDocument = useCallback(() => {
+    if (phase === 'open' && exportState.status !== 'done') setDialog('confirm-new');
+    else resetSession('Document closed. Choose another document to start again.');
+  }, [phase, exportState.status, resetSession]);
+
   const exporting = exportState.status === 'running';
-  const allCandidates: Candidate[] = Object.values(view.ocr).flatMap((s) => (s.status === 'done' ? s.candidates : []));
-  const pageCandidates = allCandidates.filter((c) => c.pageIndex === pageIndex);
-  const pageMasks = review.masks.filter((m) => m.pageIndex === pageIndex);
+  const headerExportEnabled = phase === 'open' && !summary.inProgress && !exporting;
+  const headerHint = summary.inProgress ? 'Available when scanning has finished.' : gate.reason;
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div>
-          <h1>Privacy Document Shield</h1>
-          <p className="tagline">v0.1 prototype · processing stays in this browser tab</p>
-        </div>
-        <span className="badge" title="No upload: intake, OCR and detection run locally">
-          Local only
-        </span>
-      </header>
+      <AppHeader
+        documentOpen={phase === 'open'}
+        exportEnabled={headerExportEnabled}
+        exportHint={headerHint}
+        onExport={onExportAction}
+        onNewDocument={onNewDocument}
+        onHelp={() => setDialog('help')}
+      />
 
-      <div className="layout">
-        <aside className="sidebar" aria-label="Controls">
-          <section className="panel" aria-labelledby="h-doc">
-            <h2 id="h-doc">1. Document</h2>
-            <FilePicker key={inputKey} disabled={view.phase === 'loading'} onFile={handleFile} maxBytes={limits.maxFileBytes} />
-            {view.phase === 'error' && view.errorMessage && (
-              <p className="error" role="alert" data-testid="intake-error">
-                {view.errorMessage}
-              </p>
-            )}
-            {view.doc && page && (
-              <dl className="doc-meta" data-testid="doc-meta">
-                <dt>Type</dt>
-                <dd data-testid="doc-kind">{KIND_LABEL[view.doc.kind]}</dd>
-                <dt>Size</dt>
-                <dd>{formatBytes(view.doc.fileSizeBytes)}</dd>
-                <dt>Raster</dt>
-                <dd data-testid="doc-dimensions">
-                  {page.widthPx} × {page.heightPx} px
-                </dd>
-                <dt>Page</dt>
-                <dd data-testid="page-indicator">
-                  {pageIndex + 1} of {view.doc.pageCount}
-                </dd>
-              </dl>
-            )}
-            {view.doc && view.doc.pageCount > 1 && (
-              <div className="page-nav" role="group" aria-label="Page selection">
-                <button
-                  type="button"
-                  onClick={() => goToPage(pageIndex - 1)}
-                  disabled={pageIndex === 0 || ocrRunning || exporting || view.pageLoading}
-                >
-                  ← Previous page
-                </button>
-                <button
-                  type="button"
-                  onClick={() => goToPage(pageIndex + 1)}
-                  disabled={pageIndex >= view.doc.pageCount - 1 || ocrRunning || exporting || view.pageLoading}
-                >
-                  Next page →
-                </button>
-              </div>
-            )}
+      {phase !== 'open' || !doc || !docInfo ? (
+        <UploadScreen
+          loading={phase === 'loading'}
+          error={intakeError}
+          maxBytes={limits.maxFileBytes}
+          maxPages={limits.maxPdfPages}
+          maxPagePixels={limits.maxPagePixels}
+          onChoose={openPicker}
+          onFile={(f) => void handleFile(f)}
+        />
+      ) : (
+        <div className="workspace-wrap" key={sessionId}>
+          <div className="infobar-row">
             <button
               type="button"
-              className="secondary"
-              onClick={() => resetSession('Session reset. Document, OCR results and masks were cleared.')}
-              disabled={view.phase === 'empty'}
+              className={`btn btn-icon panel-toggle${leftOpen ? ' is-on' : ''}`}
+              onClick={() => setLeftOpen((v) => !v)}
+              aria-pressed={leftOpen}
+              aria-label={leftOpen ? 'Hide page thumbnails' : 'Show page thumbnails'}
+              title={leftOpen ? 'Hide pages' : 'Show pages'}
+              data-testid="toggle-pages"
             >
-              Reset session
+              <IconPanelLeft />
             </button>
-          </section>
-
-          <OcrPanel
-            enabled={view.phase === 'ready' && !!page && !view.pageLoading && !exporting}
-            pageIndex={pageIndex}
-            state={pageOcr}
-            onRun={runOcr}
-            onCancel={cancelOcr}
-          />
-
-          <CandidateList
-            candidates={allCandidates}
-            currentPage={pageIndex}
-            maskedCandidateIds={new Set(review.masks.map((m) => m.candidateId).filter((x): x is string => !!x))}
-            onAddMask={(c) => dispatchReview({ type: 'add-from-candidate', candidate: c })}
-          />
-
-          <ReviewPanel
-            state={review}
-            enabled={view.phase === 'ready'}
-            currentPage={pageIndex}
-            selectedMaskId={selectedMaskId}
-            onAddManual={() => dispatchReview({ type: 'add-manual', pageIndex })}
-            onAddAllSuggestions={() =>
-              pageCandidates.forEach((c) => dispatchReview({ type: 'add-from-candidate', candidate: c }))
-            }
-            canAddSuggestions={pageCandidates.length > 0}
-            onDelete={(id) => {
-              dispatchReview({ type: 'delete', id });
-              setSelectedMaskId(null);
-            }}
-            onApprove={() => dispatchReview({ type: 'approve' })}
-          />
-
-          <ExportPanel
-            gate={view.phase === 'ready' ? exportGate(review) : { available: false, reason: 'Open a document first.' }}
-            busy={ocrRunning || view.pageLoading}
-            state={exportState}
-            onExport={handleExport}
-          />
-        </aside>
-
-        <main className="main" aria-label="Document preview">
-          {view.phase === 'empty' && (
-            <div className="placeholder">
-              <p>Choose a PNG, JPEG or PDF to preview it here.</p>
-              <p className="muted">Use synthetic test documents only. Nothing is uploaded.</p>
-            </div>
-          )}
-          {view.phase === 'loading' && (
-            <div className="placeholder" aria-busy="true">
-              <p>Checking and decoding the document…</p>
-            </div>
-          )}
-          {view.phase === 'error' && (
-            <div className="placeholder">
-              <p>No document is open.</p>
-            </div>
-          )}
-          {view.phase === 'ready' && page && (
-            <>
-              <div className="legend" aria-hidden="true">
-                <span className="legend-item"><span className="swatch suggestion" />Suggestion (not a redaction)</span>
-                <span className="legend-item"><span className="swatch mask" />Editor mask (applied only when exported)</span>
-              </div>
-              <DocumentPreview
-                page={page}
-                candidates={pageCandidates}
-                masks={pageMasks}
-                selectedMaskId={selectedMaskId}
-                onSelectMask={setSelectedMaskId}
-                onUpdateMask={(id, region) => dispatchReview({ type: 'update', id, region })}
-                onDeleteMask={(id) => {
-                  dispatchReview({ type: 'delete', id });
-                  setSelectedMaskId(null);
-                }}
+            <DocumentInfoBar
+              doc={docInfo}
+              processing={processing}
+              summary={summary}
+              detected={counts.suggestions}
+              selected={counts.selectedTotal}
+              onCancelScan={cancelScan}
+            />
+            <button
+              type="button"
+              className={`btn btn-icon panel-toggle${rightOpen ? ' is-on' : ''}`}
+              onClick={() => setRightOpen((v) => !v)}
+              aria-pressed={rightOpen}
+              aria-label={rightOpen ? 'Hide sensitive information panel' : 'Show sensitive information panel'}
+              title={rightOpen ? 'Hide panel' : 'Show panel'}
+              data-testid="toggle-panel"
+            >
+              <IconPanelRight />
+            </button>
+          </div>
+          <div className={`workspace${leftOpen ? '' : ' no-left'}${rightOpen ? '' : ' no-right'}`}>
+            {leftOpen && (
+              <PageSidebar
+                pageSizes={docInfo.pageSizes}
+                thumbnails={thumbs}
+                processing={processing}
+                redactions={visibleRedactions}
+                currentPage={currentPage}
+                onGoTo={goToPage}
               />
-            </>
-          )}
-        </main>
-      </div>
+            )}
+            <DocumentViewer
+              doc={doc}
+              pageSizes={docInfo.pageSizes}
+              processing={processing}
+              redactions={visibleRedactions}
+              activeId={activeId}
+              tool={tool}
+              viewMode={viewMode}
+              canUndo={review.past.length > 0}
+              canRedo={review.future.length > 0}
+              nav={nav}
+              onToolChange={(t) => {
+                setTool(t);
+                if (t === 'redact') setActiveId(null);
+              }}
+              onViewModeChange={(m) => {
+                setViewMode(m);
+                if (m === 'preview') setTool('select');
+              }}
+              onUndo={undo}
+              onRedo={redo}
+              onCurrentPage={onCurrentPage}
+              onActivate={onActivate}
+              onUpdate={onUpdate}
+              onAddManual={onAddManual}
+              onSetSelected={onSetSelected}
+              onRemove={onRemove}
+            />
+            {rightOpen && (
+              <SensitivePanel
+                redactions={review.redactions}
+                candidates={candidates}
+                findings={findings}
+                profile={profile}
+                showLow={showLow}
+                onShowLow={setShowLow}
+                onChangeProfile={() => setDialog('profile')}
+                onSearch={onSearch}
+                onSearchNavigate={onSearchNavigate}
+                onRedactMatches={onRedactMatches}
+                processing={processing}
+                summary={summary}
+                counts={counts}
+                approval={approval}
+                activeId={activeId}
+                onNavigate={onNavigate}
+                onSetSelected={(ids, selected) => dispatchReview({ type: 'set-selected', ids, selected })}
+                onRemove={onRemove}
+                onRetry={retryPages}
+                onManualReview={(pageIndex, value) => dispatchProcessing({ type: 'manual-review', pageIndex, value })}
+                onStartRedact={() => {
+                  setViewMode('review');
+                  setTool('redact');
+                }}
+                onOpenReview={() => setDialog('review')}
+              />
+            )}
+          </div>
+        </div>
+      )}
 
-      <footer className="app-footer">
+      <input
+        key={inputKey}
+        ref={fileInputRef}
+        className="sr-only"
+        type="file"
+        tabIndex={-1}
+        accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+        aria-label="Choose document (PDF, PNG or JPEG)"
+        data-testid="file-input"
+        disabled={phase === 'loading'}
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          if (file) void handleFile(file);
+        }}
+      />
+
+      <ReviewDialog
+        open={dialog === 'review'}
+        summary={summary}
+        processing={processing}
+        counts={counts}
+        approval={approval}
+        gate={gate}
+        exportState={exportState}
+        onApprove={(v) => dispatchReview({ type: v ? 'approve' : 'revoke-approval' })}
+        onExport={() => void startExport()}
+        onClose={() => {
+          setDialog('none');
+          if (exportState.status === 'failed' || exportState.status === 'error') setExportState({ status: 'idle' });
+        }}
+      />
+
+      <Modal
+        open={dialog === 'confirm-new'}
+        title="Start a new document?"
+        onClose={() => setDialog('none')}
+        testId="confirm-new"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog('none')}>
+              Keep current document
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => resetSession('Document closed. Review and redactions were discarded.')}
+              data-testid="confirm-discard"
+            >
+              Discard and start over
+            </button>
+          </>
+        }
+      >
         <p>
-          Limitations: detection is pattern-based (email, formatted US phone, calendar dates) and can miss or
-          wrongly flag text. Highlights are suggestions. Only approved masks are burned into an exported PDF, and
-          anything not masked stays visible; output checks do not guarantee anonymity.
+          Your current review, redactions and confirmation will be discarded. Your original file is not changed.
         </p>
-      </footer>
+      </Modal>
+
+      <HelpDialog open={dialog === 'help'} onClose={() => setDialog('none')} />
+
+      {dialog === 'profile' && (
+        <ProfileDialog open current={profile} onApply={applyDetectionProfile} onClose={() => setDialog('none')} />
+      )}
+
+      <Toasts toasts={toasts} onDismiss={(id) => setToasts((t) => t.filter((x) => x.id !== id))} />
 
       <div className="sr-only" role="status" aria-live="polite" data-testid="announcer">
         {announcement}

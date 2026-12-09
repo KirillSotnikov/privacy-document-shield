@@ -13,7 +13,7 @@ import { createWorker, OEM, type Worker } from 'tesseract.js';
 import { toOcrPageResult, type TesseractPageLike } from '../../src/modules/ocr/spans';
 import { detectCandidates } from '../../src/modules/detection/detect';
 import { readJpegDimensions, readPngDimensions } from '../../src/modules/intake/signature';
-import type { Candidate } from '../../src/types/contracts';
+import type { BaselineCandidate as Candidate } from '../../src/types/contracts';
 import { fixture, locationVerdict, makeSolidPng, readFixture, ROOT } from '../helpers/fixtures';
 
 let worker: Worker;

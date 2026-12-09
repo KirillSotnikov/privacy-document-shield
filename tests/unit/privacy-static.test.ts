@@ -6,7 +6,12 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { localOcrAssetUrls } from '../../src/modules/ocr/ocrEngine';
-import config, { CONTENT_SECURITY_POLICY } from '../../vite.config';
+import configFn, { CONTENT_SECURITY_POLICY } from '../../vite.config';
+import type { UserConfig } from 'vite';
+
+const resolveConfig = (mode: string) =>
+  (configFn as unknown as (env: { mode: string; command: 'build' | 'serve' }) => UserConfig)({ mode, command: 'build' });
+const config = resolveConfig('production');
 import { ROOT } from '../helpers/fixtures';
 
 function walk(dir: string): string[] {
@@ -55,6 +60,24 @@ describe('local OCR assets', () => {
       corePath: 'http://127.0.0.1:4173/vendor/tesseract-core/',
       langPath: 'http://127.0.0.1:4173/vendor/tessdata/',
     });
+  });
+});
+
+describe('export fault-injection hook (negative tests only)', () => {
+  it('is only enabled for the dedicated test-faults build mode', () => {
+    expect(config.define ?? {}).toEqual({});
+    expect(resolveConfig('development').define ?? {}).toEqual({});
+    expect(resolveConfig('test-faults').define).toEqual({ 'import.meta.env.VITE_PDS_TEST_FAULTS': '"1"' });
+  });
+  it('is not present in the production bundle', () => {
+    const dist = join(ROOT, 'dist', 'assets');
+    let files: string[];
+    try {
+      files = readdirSync(dist).filter((f) => f.endsWith('.js'));
+    } catch {
+      return; // no production build in this checkout (unit-only run); covered by the e2e build gate
+    }
+    for (const f of files) expect(readFileSync(join(dist, f), 'utf8'), f).not.toContain('pds-test-fault');
   });
 });
 

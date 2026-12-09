@@ -53,6 +53,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Fault-injection test bundle (negative export tests only; never deployed)
+        run: npm run build:test-faults
+
       - name: Verify bundled runtime assets
         run: npm run verify:assets
 

@@ -39,10 +39,16 @@ function cspPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * `vite build --mode test-faults` produces a separate bundle (dist-test-faults/)
+ * with the export fault-injection hook enabled for negative browser tests
+ * (src/modules/exporter/testFaults.ts). Normal builds never define the flag.
+ */
+export default defineConfig(({ mode }) => ({
+  define: mode === 'test-faults' ? { 'import.meta.env.VITE_PDS_TEST_FAULTS': JSON.stringify('1') } : {},
   plugins: [react(), cspPlugin()],
   // Loopback only: the app is never exposed on a LAN interface by default.
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   build: { target: 'es2022', sourcemap: false },
-});
+}));

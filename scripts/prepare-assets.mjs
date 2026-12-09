@@ -43,6 +43,10 @@ const SOURCES = [
   { from: 'pdfjs-dist/wasm', to: 'pdfjs/wasm/', dir: true },
   { from: 'pdfjs-dist/iccs', to: 'pdfjs/iccs/', dir: true },
   { from: 'pdfjs-dist/LICENSE', to: 'pdfjs/LICENSE' },
+  // zxing-cpp reader (WebAssembly) for local QR/barcode detection. Loaded only from
+  // this origin: the package's default CDN location is overridden in barcode.worker.ts.
+  { from: 'zxing-wasm/dist/reader/zxing_reader.wasm', to: 'zxing/zxing_reader.wasm' },
+  { from: 'zxing-wasm/LICENSE', to: 'zxing/LICENSE' },
 ];
 
 function walk(dir) {
@@ -85,7 +89,7 @@ const args = new Set(process.argv.slice(2));
 if (args.has('--print-hashes')) {
   const files = Object.fromEntries(expand().map(({ from, to }) => [to, sha256(join(nodeModules, from))]));
   const versions = Object.fromEntries(
-    ['tesseract.js', 'tesseract.js-core', '@tesseract.js-data/eng', 'pdfjs-dist'].map((n) => [n, packageVersion(n)]),
+    ['tesseract.js', 'tesseract.js-core', '@tesseract.js-data/eng', 'pdfjs-dist', 'zxing-wasm'].map((n) => [n, packageVersion(n)]),
   );
   process.stdout.write(`${JSON.stringify({ versions, files }, null, 2)}\n`);
   process.exit(0);

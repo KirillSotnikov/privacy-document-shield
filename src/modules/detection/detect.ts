@@ -11,7 +11,7 @@
  *    words' pixel boxes (same page, same line) → candidate region.
  * 5. Resolve overlapping matches on a line (longest wins).
  */
-import type { Candidate, OcrPageResult, OcrWord } from '../../types/contracts';
+import type { BaselineCandidate as Candidate, OcrPageResult, OcrWord } from '../../types/contracts';
 import { pixelBoxToNormalized, unionBoxes } from '../renderer/geometry';
 import { BASELINE_RECOGNIZERS, type Recognizer, type TextMatch } from './recognizers';
 

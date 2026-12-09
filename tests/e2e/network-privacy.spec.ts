@@ -1,24 +1,16 @@
 /**
- * W4-T08 local-only behaviour, observed in the browser on the production build:
+ * Local-only behaviour, observed in the browser on the production build:
  * every request from page AND workers (OCR worker, PDF.js worker) from a fresh
- * load through OCR, PDF rendering and reset must go to the loopback app origin.
- * Also checks storage, service workers, console output and CSP violations.
- * (OS-level egress blocking is covered separately by offline.spec.ts.)
+ * load through automatic scanning, review, export and reset must go to the
+ * loopback app origin. Also checks storage, service workers, console output
+ * and CSP violations. (OS-level egress blocking: offline.spec.ts.)
  */
 import { expect, test, type ConsoleMessage } from '@playwright/test';
 import { allSyntheticValues } from '../helpers/fixtures';
-import {
-  APP_ORIGIN,
-  expectLoaded,
-  openApp,
-  recordNetwork,
-  runOcrAndWait,
-  selectFixture,
-  storageSnapshot,
-} from './helpers';
+import { APP_ORIGIN, confirmAndExport, openApp, recordNetwork, selectFixture, storageSnapshot, waitForScan } from './helpers';
 
-test('fresh load → PNG OCR → PDF OCR → reset uses only loopback, stores nothing, logs nothing', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+test('fresh load → PNG scan → PDF scan → export → reset uses only loopback, stores nothing, logs nothing', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const net = recordNetwork(context);
   const consoleLines: string[] = [];
   const onConsole = (m: ConsoleMessage) => consoleLines.push(`${m.type()}: ${m.text()}`);
@@ -29,33 +21,33 @@ test('fresh load → PNG OCR → PDF OCR → reset uses only loopback, stores no
 
   await openApp(page);
   await selectFixture(page, 'demo_contact.png');
-  await expectLoaded(page);
-  await runOcrAndWait(page);
-  await expect(page.getByTestId('candidate-count')).toHaveText('3');
+  await waitForScan(page);
+  await expect(page.getByTestId('detected-count')).toHaveText('4');
 
   await selectFixture(page, 'demo_two_pages.pdf');
-  await expectLoaded(page);
-  await runOcrAndWait(page, 1);
-  await page.getByRole('button', { name: 'Next page →' }).click();
-  await expect(page.getByTestId('page-indicator')).toHaveText('2 of 2');
+  await waitForScan(page);
+  await page.getByTestId('page-thumb').nth(1).click();
+  await expect(page.getByTestId('page-indicator')).toHaveText('Page 2 of 2');
+  await confirmAndExport(page, testInfo);
+  await page.getByTestId('review-done').click();
 
   const beforeReset = await storageSnapshot(page);
-  await page.getByRole('button', { name: 'Reset session' }).click();
-  await expect(page.locator('canvas.page-canvas')).toHaveCount(0);
+  await page.getByTestId('new-document').click(); // no confirmation needed right after a successful export
+  await expect(page.getByTestId('dropzone')).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(0);
   const afterReset = await storageSnapshot(page);
 
   // 1. Network: loopback app origin only, no WebSockets.
   expect(net.nonLoopback(), 'non-loopback requests').toEqual([]);
   expect(net.websockets).toEqual([]);
-  // Coverage check: worker-initiated requests were observed, so the recorder sees them.
+  // Coverage: worker-initiated requests were observed, so the recorder sees them.
   const paths = net.requests.filter((u) => u.startsWith(APP_ORIGIN)).map((u) => new URL(u).pathname);
   expect(paths).toContain('/vendor/tesseract/worker.min.js');
   expect(paths.some((p) => /^\/vendor\/tesseract-core\/tesseract-core-.*lstm\.wasm\.js$/.test(p))).toBe(true);
   expect(paths).toContain('/vendor/tessdata/eng.traineddata.gz');
   expect(paths.some((p) => p.startsWith('/assets/pdf.worker'))).toBe(true);
-  // The document itself is never requested from or sent to the server.
-  expect(paths.some((p) => /demo_|fixtures/.test(p))).toBe(false);
-  expect(net.requests.filter((u) => u.startsWith(APP_ORIGIN)).length).toBeGreaterThan(5);
+  // The document itself is never requested from or sent to the server; no POST/PUT at all.
+  expect(paths.some((p) => /demo_|fixtures|redacted/.test(p))).toBe(false);
 
   // 2. Storage: nothing persisted (OCR model cache disabled, no app storage).
   for (const snap of [beforeReset, afterReset]) {
@@ -74,13 +66,21 @@ test('fresh load → PNG OCR → PDF OCR → reset uses only loopback, stores no
   await context.close();
 });
 
+test('only GET requests are made (nothing is uploaded)', async ({ page, context }) => {
+  const methods = new Set<string>();
+  context.on('request', (r) => methods.add(r.method()));
+  await openApp(page);
+  await selectFixture(page, 'demo_two_pages.pdf');
+  await waitForScan(page);
+  expect([...methods]).toEqual(['GET']);
+});
+
 test('CSP is active in the production build and blocks remote connections', async ({ page }) => {
   const violations: string[] = [];
   page.on('console', (m) => violations.push(m.text()));
   await openApp(page);
   const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(csp).toContain("connect-src 'self'");
-  // A script-initiated remote request is refused by the browser before reaching the network.
   const result = await page.evaluate(async () => {
     try {
       await fetch('https://example.com/');
