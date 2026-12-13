@@ -1,0 +1,2267 @@
+{
+  "generatedFrom": "src/modules/detection/catalog.ts",
+  "entities": [
+    {
+      "entity": "PERSON_NAME",
+      "name": "Name",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); honorific + capitalised words",
+      "limits": "Names in running text without a label or honorific are not detected (no NER).",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.honorific-name"
+      ]
+    },
+    {
+      "entity": "FIRST_NAME",
+      "name": "First name",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "LAST_NAME",
+      "name": "Last name",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MIDDLE_NAME",
+      "name": "Middle name",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MAIDEN_NAME",
+      "name": "Maiden name",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ALIAS",
+      "name": "Alias",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "DATE_OF_BIRTH",
+      "name": "Date of birth",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); calendar-validated date",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.date"
+      ]
+    },
+    {
+      "entity": "DATE",
+      "name": "Date",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Date pattern, calendar-validated (no label)",
+      "limits": "Unlabelled dates are listed but not pre-selected.",
+      "basis": "pattern",
+      "recognizers": [
+        "personal.date"
+      ]
+    },
+    {
+      "entity": "AGE",
+      "name": "Age",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "PLACE_OF_BIRTH",
+      "name": "Place of birth",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CITIZENSHIP",
+      "name": "Citizenship",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "NATIONALITY",
+      "name": "Nationality",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "GENDER",
+      "name": "Gender",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary) (explicit field values only; never inferred)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MARITAL_STATUS",
+      "name": "Marital status",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "FAMILY_MEMBER_NAME",
+      "name": "Family member name",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.honorific-name"
+      ]
+    },
+    {
+      "entity": "EMERGENCY_CONTACT",
+      "name": "Emergency contact",
+      "category": "personal",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.phone-nanp",
+        "contact.phone-intl"
+      ]
+    },
+    {
+      "entity": "EMAIL_ADDRESS",
+      "name": "Email address",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Pattern + structural checks; split-token repair",
+      "basis": "pattern",
+      "recognizers": [
+        "contact.email",
+        "contact.email-ocr-spaced"
+      ]
+    },
+    {
+      "entity": "PHONE_NUMBER",
+      "name": "Phone number",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "NANP formatted pattern; international +CC pattern; label",
+      "limits": "Unformatted digit runs only with a phone label.",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.phone-nanp",
+        "contact.phone-intl"
+      ]
+    },
+    {
+      "entity": "FAX_NUMBER",
+      "name": "Fax number",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Phone pattern + fax label",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.phone-nanp",
+        "contact.phone-intl"
+      ]
+    },
+    {
+      "entity": "STREET_ADDRESS",
+      "name": "Street address",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "US-style street pattern (+ city/state/ZIP line); address labels",
+      "limits": "Unlabelled non-US addresses are not detected.",
+      "basis": "pattern",
+      "recognizers": [
+        "contact.street-address-us",
+        "contact.city-state-zip-us"
+      ]
+    },
+    {
+      "entity": "HOME_ADDRESS",
+      "name": "Home address",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); multi-line continuation",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.street-address-us",
+        "contact.city-state-zip-us"
+      ]
+    },
+    {
+      "entity": "WORK_ADDRESS",
+      "name": "Work address",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); multi-line continuation",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.street-address-us",
+        "contact.city-state-zip-us"
+      ]
+    },
+    {
+      "entity": "MAILING_ADDRESS",
+      "name": "Mailing address",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); multi-line continuation",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.street-address-us",
+        "contact.city-state-zip-us"
+      ]
+    },
+    {
+      "entity": "APARTMENT_NUMBER",
+      "name": "Apartment number",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "POSTAL_CODE",
+      "name": "Postal code",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CITY",
+      "name": "City",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary) (cities in running text are not flagged)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "STATE_REGION",
+      "name": "State or region",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "COUNTRY",
+      "name": "Country",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "GPS_COORDINATES",
+      "name": "GPS coordinates",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Decimal lat/long pair with range checks; label",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "contact.gps-decimal",
+        "contact.gps-dms"
+      ]
+    },
+    {
+      "entity": "USERNAME",
+      "name": "Username",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "SOCIAL_MEDIA_HANDLE",
+      "name": "Social media handle",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "PERSONAL_URL",
+      "name": "Personal website",
+      "category": "contact",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "PASSPORT_NUMBER",
+      "name": "Passport number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); MRZ document number",
+      "limits": "Covers US/UK/CA/PL/UA passport numbers when labelled; unlabelled numbers are not flagged.",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "NATIONAL_ID",
+      "name": "National ID number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "DRIVER_LICENSE",
+      "name": "Driver's licence number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "limits": "State formats vary; label required.",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "RESIDENCE_PERMIT",
+      "name": "Residence permit number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "VISA_NUMBER",
+      "name": "Visa number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "WORK_PERMIT_NUMBER",
+      "name": "Work permit number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "BIRTH_CERTIFICATE_NUMBER",
+      "name": "Birth certificate number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MARRIAGE_CERTIFICATE_NUMBER",
+      "name": "Marriage certificate number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MILITARY_ID",
+      "name": "Military ID",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MRZ",
+      "name": "Machine-readable zone (MRZ)",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "ICAO 9303 TD1/TD2/TD3 structure + check digits",
+      "basis": "pattern",
+      "recognizers": [
+        "intl.mrz"
+      ]
+    },
+    {
+      "entity": "US_SSN",
+      "name": "US Social Security number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Pattern + SSA structural rules; label",
+      "countries": [
+        "US"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "us.ssn"
+      ]
+    },
+    {
+      "entity": "US_ITIN",
+      "name": "US ITIN",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Pattern + IRS group ranges",
+      "countries": [
+        "US"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "us.itin"
+      ]
+    },
+    {
+      "entity": "US_EIN",
+      "name": "US EIN",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Pattern + IRS prefix list; label for high confidence",
+      "countries": [
+        "US"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "us.ein"
+      ]
+    },
+    {
+      "entity": "US_A_NUMBER",
+      "name": "USCIS A-Number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "A + 8–9 digits; label",
+      "countries": [
+        "US"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "us.a-number"
+      ]
+    },
+    {
+      "entity": "USCIS_RECEIPT_NUMBER",
+      "name": "USCIS receipt number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Service-centre prefix + 10 digits",
+      "countries": [
+        "US"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "us.uscis-receipt"
+      ]
+    },
+    {
+      "entity": "USCIS_ONLINE_ACCOUNT_NUMBER",
+      "name": "USCIS online account number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "countries": [
+        "US"
+      ],
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "US_I94_NUMBER",
+      "name": "I-94 number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "countries": [
+        "US"
+      ],
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "UA_TAX_ID",
+      "name": "Ukrainian tax number (RNOKPP)",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "10 digits + checksum; label for high confidence",
+      "countries": [
+        "UA"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "ua.rnokpp"
+      ]
+    },
+    {
+      "entity": "UA_UNZR",
+      "name": "Ukrainian UNZR",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "YYYYMMDD-NNNNC + check digit",
+      "countries": [
+        "UA"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "ua.unzr"
+      ]
+    },
+    {
+      "entity": "UA_ID_CARD_NUMBER",
+      "name": "Ukrainian ID card number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "countries": [
+        "UA"
+      ],
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "PL_PESEL",
+      "name": "PESEL",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "11 digits + checksum + birth-date encoding; label for high confidence",
+      "countries": [
+        "PL"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "pl.pesel"
+      ]
+    },
+    {
+      "entity": "PL_NIP",
+      "name": "NIP (Polish tax ID)",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "10 digits + checksum; label for high confidence",
+      "countries": [
+        "PL"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "pl.nip"
+      ]
+    },
+    {
+      "entity": "PL_REGON",
+      "name": "REGON",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "9/14 digits + checksum; label required",
+      "countries": [
+        "PL"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "pl.regon"
+      ]
+    },
+    {
+      "entity": "PL_ID_CARD_NUMBER",
+      "name": "Polish ID card number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "3 letters + 6 digits + check digit",
+      "countries": [
+        "PL"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "pl.id-card"
+      ]
+    },
+    {
+      "entity": "CA_SIN",
+      "name": "Canadian SIN",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "9 digits + Luhn; label for high confidence",
+      "countries": [
+        "CA"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "ca.sin"
+      ]
+    },
+    {
+      "entity": "UK_NINO",
+      "name": "UK National Insurance number",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "HMRC prefix rules + suffix",
+      "countries": [
+        "GB"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "uk.nino"
+      ]
+    },
+    {
+      "entity": "DE_TAX_ID",
+      "name": "German tax ID (IdNr)",
+      "category": "government",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "11 digits, repetition rule + ISO 7064 MOD 11,10; label for high confidence",
+      "countries": [
+        "DE"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "de.steuer-id"
+      ]
+    },
+    {
+      "entity": "CREDIT_CARD_NUMBER",
+      "name": "Card number",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Pattern + Luhn + issuer prefix",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "fin.payment-card"
+      ]
+    },
+    {
+      "entity": "CARD_SECURITY_CODE",
+      "name": "Card security code",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CARD_EXPIRATION_DATE",
+      "name": "Card expiry date",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "BANK_ACCOUNT_NUMBER",
+      "name": "Bank account number",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "IBAN",
+      "name": "IBAN",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Country length table + ISO 13616 mod-97",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "fin.iban"
+      ]
+    },
+    {
+      "entity": "SWIFT_BIC",
+      "name": "SWIFT/BIC code",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "ISO 9362 structure + label (required)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "fin.bic"
+      ]
+    },
+    {
+      "entity": "US_ROUTING_NUMBER",
+      "name": "US routing number",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "ABA checksum + label (required)",
+      "countries": [
+        "US"
+      ],
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "us.aba-routing"
+      ]
+    },
+    {
+      "entity": "TRANSACTION_ID",
+      "name": "Transaction ID",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "net.uuid"
+      ]
+    },
+    {
+      "entity": "LOAN_ACCOUNT_NUMBER",
+      "name": "Loan account number",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "INSURANCE_POLICY_NUMBER",
+      "name": "Insurance policy number",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "SALARY",
+      "name": "Salary",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary) (amounts without a salary label are not flagged)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ANNUAL_INCOME",
+      "name": "Income",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ACCOUNT_BALANCE",
+      "name": "Account balance",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "TAX_AMOUNT",
+      "name": "Tax amount",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "DEBT_AMOUNT",
+      "name": "Debt amount",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CREDIT_SCORE",
+      "name": "Credit score",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); range 300–900",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ASSET_VALUE",
+      "name": "Asset value",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CRYPTO_WALLET_ADDRESS",
+      "name": "Crypto wallet address",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Bech32 checksum (bc1…); 0x… / legacy formats with label",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "fin.btc-bech32",
+        "fin.eth-address",
+        "fin.btc-base58"
+      ]
+    },
+    {
+      "entity": "CRYPTO_PRIVATE_KEY",
+      "name": "Crypto private key",
+      "category": "financial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label + key format",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "fin.crypto-wif"
+      ]
+    },
+    {
+      "entity": "CRYPTO_SEED_PHRASE",
+      "name": "Wallet recovery phrase",
+      "category": "financial",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": true,
+      "method": "Label + 12/24 lowercase words",
+      "limits": "No BIP-39 word-list validation.",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "PATIENT_NAME",
+      "name": "Patient name",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.honorific-name"
+      ]
+    },
+    {
+      "entity": "PATIENT_ID",
+      "name": "Patient ID",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MEDICAL_RECORD_NUMBER",
+      "name": "Medical record number",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "HEALTH_INSURANCE_ID",
+      "name": "Health insurance ID",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ICD_CODE",
+      "name": "Diagnosis code (ICD-10)",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "ICD-10 format + label (required)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "BLOOD_TYPE",
+      "name": "Blood type",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary); ABO/Rh values",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MEDICAL_APPOINTMENT_DATE",
+      "name": "Appointment date",
+      "category": "medical",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.date"
+      ]
+    },
+    {
+      "entity": "MEDICAL_DIAGNOSIS",
+      "name": "Diagnosis",
+      "category": "medical",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label + free text",
+      "limits": "Only explicitly labelled fields; no medical language understanding.",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MEDICATION",
+      "name": "Medication",
+      "category": "medical",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label + free text",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MEDICATION_DOSAGE",
+      "name": "Dosage",
+      "category": "medical",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label + dose pattern",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "LAB_RESULT",
+      "name": "Lab result",
+      "category": "medical",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "TREATMENT_INFORMATION",
+      "name": "Treatment information",
+      "category": "medical",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "DISABILITY_INFORMATION",
+      "name": "Disability information",
+      "category": "medical",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "GENETIC_INFORMATION",
+      "name": "Genetic information",
+      "category": "medical",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "EMPLOYEE_ID",
+      "name": "Employee ID",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "STUDENT_ID",
+      "name": "Student ID",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "EMPLOYMENT_DATE",
+      "name": "Employment date",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.date"
+      ]
+    },
+    {
+      "entity": "EMPLOYMENT_CONTRACT_ID",
+      "name": "Employment contract ID",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "GPA",
+      "name": "GPA",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "DIPLOMA_NUMBER",
+      "name": "Diploma number",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CERTIFICATE_NUMBER",
+      "name": "Certificate number",
+      "category": "employment",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "EMPLOYER",
+      "name": "Employer",
+      "category": "employment",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label + free text",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "JOB_TITLE",
+      "name": "Job title",
+      "category": "employment",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label + free text",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "EDUCATIONAL_INSTITUTION",
+      "name": "School or university",
+      "category": "employment",
+      "status": "experimental",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label + free text",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ACADEMIC_GRADE",
+      "name": "Academic grade",
+      "category": "employment",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "PERFORMANCE_REVIEW_INFORMATION",
+      "name": "Performance review",
+      "category": "employment",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "IPV4_ADDRESS",
+      "name": "IPv4 address",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Dotted quad with octet validation; context",
+      "basis": "pattern",
+      "recognizers": [
+        "net.ipv4"
+      ]
+    },
+    {
+      "entity": "IPV6_ADDRESS",
+      "name": "IPv6 address",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "RFC 4291 text forms with structural validation",
+      "basis": "pattern",
+      "recognizers": [
+        "net.ipv6"
+      ]
+    },
+    {
+      "entity": "MAC_ADDRESS",
+      "name": "MAC address",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Colon/dash/dot forms",
+      "basis": "pattern",
+      "recognizers": [
+        "net.mac"
+      ]
+    },
+    {
+      "entity": "UUID",
+      "name": "UUID",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "RFC 9562 text form",
+      "basis": "pattern",
+      "recognizers": [
+        "net.uuid"
+      ]
+    },
+    {
+      "entity": "IMEI",
+      "name": "IMEI",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "15 digits + Luhn + label",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "device.imei"
+      ]
+    },
+    {
+      "entity": "IMSI",
+      "name": "IMSI",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "DEVICE_SERIAL_NUMBER",
+      "name": "Device serial number",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "PASSWORD",
+      "name": "Password",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label (form or key=value)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "secret.url-credentials",
+        "secret.key-value"
+      ]
+    },
+    {
+      "entity": "PIN_CODE",
+      "name": "PIN",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "OTP_CODE",
+      "name": "One-time code",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "MFA_RECOVERY_CODE",
+      "name": "Recovery code",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label + code list",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "API_KEY",
+      "name": "API key",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Provider formats (AWS, GitHub, GitLab, OpenAI, Anthropic, Stripe, Slack, Google, npm, SendGrid, Twilio, …); key=value with entropy",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "secret.aws-access-key",
+        "secret.openai",
+        "secret.anthropic",
+        "secret.stripe",
+        "secret.slack-webhook",
+        "secret.google-api",
+        "secret.sendgrid",
+        "secret.twilio",
+        "secret.key-value",
+        "net.uuid"
+      ]
+    },
+    {
+      "entity": "ACCESS_TOKEN",
+      "name": "Access token",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Provider formats; token labels; URL token parameters",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "secret.github",
+        "secret.github-fine-grained",
+        "secret.gitlab",
+        "secret.slack",
+        "secret.npm",
+        "secret.telegram-bot",
+        "secret.bearer",
+        "secret.key-value",
+        "net.uuid"
+      ]
+    },
+    {
+      "entity": "REFRESH_TOKEN",
+      "name": "Refresh token",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "secret.key-value"
+      ]
+    },
+    {
+      "entity": "JWT_TOKEN",
+      "name": "JSON Web Token",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Three base64url parts; header decodes to JSON with \"alg\"",
+      "basis": "pattern",
+      "recognizers": [
+        "secret.jwt",
+        "secret.key-value"
+      ]
+    },
+    {
+      "entity": "SESSION_ID",
+      "name": "Session ID",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Label / cookie name",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "secret.session-cookie",
+        "net.uuid"
+      ]
+    },
+    {
+      "entity": "AUTH_COOKIE",
+      "name": "Authentication cookie",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Cookie header with session-like names",
+      "basis": "pattern",
+      "recognizers": [
+        "secret.cookie-header"
+      ]
+    },
+    {
+      "entity": "AUTHORIZATION_HEADER",
+      "name": "Authorization header",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "Bearer / Basic credentials",
+      "basis": "pattern",
+      "recognizers": [
+        "secret.authorization-header"
+      ]
+    },
+    {
+      "entity": "SSH_PRIVATE_KEY",
+      "name": "SSH private key",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "BEGIN/END OPENSSH PRIVATE KEY block (whole block)",
+      "basis": "pattern",
+      "recognizers": [
+        "secret.private-key-block"
+      ]
+    },
+    {
+      "entity": "PEM_PRIVATE_KEY",
+      "name": "Private key",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "BEGIN/END … PRIVATE KEY block (whole block)",
+      "basis": "pattern",
+      "recognizers": [
+        "secret.private-key-block"
+      ]
+    },
+    {
+      "entity": "DATABASE_CONNECTION_STRING",
+      "name": "Connection string with credentials",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": true,
+      "method": "scheme://user:password@host; key=value connection strings",
+      "basis": "pattern",
+      "recognizers": [
+        "secret.connection-string"
+      ]
+    },
+    {
+      "entity": "INTERNAL_URL",
+      "name": "Internal URL",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "URL with private/internal host",
+      "basis": "pattern",
+      "recognizers": [
+        "net.internal-url"
+      ]
+    },
+    {
+      "entity": "INTERNAL_HOSTNAME",
+      "name": "Internal hostname",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "*.internal/.corp/.local/.lan/.intranet hostnames",
+      "basis": "pattern",
+      "recognizers": [
+        "net.internal-hostname"
+      ]
+    },
+    {
+      "entity": "INFRASTRUCTURE_IDENTIFIER",
+      "name": "Cloud resource identifier",
+      "category": "digital",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "AWS ARN with account ID; account-ID labels",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "net.uuid",
+        "infra.aws-arn"
+      ]
+    },
+    {
+      "entity": "CONTRACT_NUMBER",
+      "name": "Contract number",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "COURT_CASE_NUMBER",
+      "name": "Court case number",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "legal.us-docket"
+      ]
+    },
+    {
+      "entity": "CUSTOMER_ID",
+      "name": "Customer ID",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "net.uuid"
+      ]
+    },
+    {
+      "entity": "CUSTOMER_NAME",
+      "name": "Customer name",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.honorific-name"
+      ]
+    },
+    {
+      "entity": "INVOICE_NUMBER",
+      "name": "Invoice number",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "ORDER_NUMBER",
+      "name": "Order number",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "CONFIDENTIAL_MARKING",
+      "name": "Confidentiality marking",
+      "category": "commercial",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Marking phrases (e.g. \"Strictly confidential\")",
+      "basis": "pattern",
+      "recognizers": [
+        "legal.confidential-marking"
+      ]
+    },
+    {
+      "entity": "CONTRACT_PARTY",
+      "name": "Contract party",
+      "category": "commercial",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "CONFIDENTIAL_PRICING",
+      "name": "Confidential pricing",
+      "category": "commercial",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "INTERNAL_DOCUMENT_IDENTIFIER",
+      "name": "Internal document ID",
+      "category": "commercial",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "SOURCE_CODE",
+      "name": "Source code",
+      "category": "commercial",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "INTELLECTUAL_PROPERTY_REFERENCE",
+      "name": "IP reference",
+      "category": "commercial",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "VIN",
+      "name": "Vehicle identification number",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "17 chars, ISO 3779 alphabet + check digit; label",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "transport.vin"
+      ]
+    },
+    {
+      "entity": "LICENSE_PLATE",
+      "name": "Licence plate",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "BOOKING_REFERENCE",
+      "name": "Booking reference",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "TICKET_NUMBER",
+      "name": "Ticket number",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "LOYALTY_ACCOUNT_NUMBER",
+      "name": "Loyalty number",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "TRAVEL_DOCUMENT_NUMBER",
+      "name": "Travel document number",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "label only",
+      "recognizers": [
+        "layout.label-value"
+      ]
+    },
+    {
+      "entity": "TRAVEL_DATE",
+      "name": "Travel date",
+      "category": "transport",
+      "status": "implemented",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Label–value (layout + label dictionary)",
+      "basis": "pattern",
+      "recognizers": [
+        "layout.label-value",
+        "personal.date"
+      ]
+    },
+    {
+      "entity": "RELIGIOUS_INFORMATION",
+      "name": "Religious information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "POLITICAL_INFORMATION",
+      "name": "Political information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "TRADE_UNION_INFORMATION",
+      "name": "Trade union information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "ETHNIC_INFORMATION",
+      "name": "Ethnic information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "SEXUAL_ORIENTATION_INFORMATION",
+      "name": "Sexual orientation information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "IMMIGRATION_STATUS",
+      "name": "Immigration status",
+      "category": "government",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "MINOR_INFORMATION",
+      "name": "Minor's information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "PRIVATE_COMMUNICATION",
+      "name": "Private communication",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "CRIMINAL_RECORD_INFORMATION",
+      "name": "Criminal record information",
+      "category": "personal",
+      "status": "manual",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Find & Redact or manual box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "QR_CODE",
+      "name": "QR code",
+      "category": "visual",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Local zxing-cpp (WASM) reader; whole code region",
+      "basis": "visual",
+      "recognizers": [
+        "visual.zxing"
+      ]
+    },
+    {
+      "entity": "BARCODE",
+      "name": "Barcode",
+      "category": "visual",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Local zxing-cpp reader (1D formats)",
+      "basis": "visual",
+      "recognizers": [
+        "visual.zxing"
+      ]
+    },
+    {
+      "entity": "PDF417_BARCODE",
+      "name": "PDF417 barcode",
+      "category": "visual",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Local zxing-cpp reader",
+      "basis": "visual",
+      "recognizers": [
+        "visual.zxing"
+      ]
+    },
+    {
+      "entity": "DATA_MATRIX",
+      "name": "Data Matrix code",
+      "category": "visual",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Local zxing-cpp reader",
+      "basis": "visual",
+      "recognizers": [
+        "visual.zxing"
+      ]
+    },
+    {
+      "entity": "FACE",
+      "name": "Face",
+      "category": "visual",
+      "status": "deferred",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Not available; draw a box",
+      "limits": "No local face-detection model is bundled.",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "ID_PHOTO",
+      "name": "ID photo",
+      "category": "visual",
+      "status": "deferred",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Not available; draw a box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "HANDWRITTEN_SIGNATURE",
+      "name": "Signature",
+      "category": "visual",
+      "status": "deferred",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Not available; draw a box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "STAMP",
+      "name": "Stamp",
+      "category": "visual",
+      "status": "deferred",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Not available; draw a box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "HANDWRITTEN_TEXT",
+      "name": "Handwriting",
+      "category": "visual",
+      "status": "deferred",
+      "defaultSelection": "suggest",
+      "secret": false,
+      "method": "Not available; draw a box",
+      "basis": "none",
+      "recognizers": []
+    },
+    {
+      "entity": "CUSTOM_TEXT",
+      "name": "Found text",
+      "category": "custom",
+      "status": "implemented",
+      "defaultSelection": "select-medium",
+      "secret": false,
+      "method": "Find & Redact (user search)",
+      "basis": "search",
+      "recognizers": [
+        "custom.search"
+      ]
+    }
+  ]
+}
