@@ -5,8 +5,7 @@
  * nothing but loopback. The test fails (never skips) if run without it.
  */
 import { expect, test } from '@playwright/test';
-import { fixture } from '../helpers/fixtures';
-import { candidateTexts, confirmAndExport, expectHighlightsMatch, openApp, recordNetwork, selectFixture, waitForScan } from './helpers';
+import { confirmAndExport, expectCandidatesEqualFixture, expectHighlightsMatch, openApp, recordNetwork, selectFixture, waitForScan } from './helpers';
 
 test('egress is blocked, loopback works, and a cold scan + export succeeds', async ({ browser }, testInfo) => {
   expect(process.env.PDS_EGRESS_BLOCKED, 'run via `npm run test:offline`').toBe('1');
@@ -28,8 +27,8 @@ test('egress is blocked, loopback works, and a cold scan + export succeeds', asy
   await openApp(page);
   await selectFixture(page, 'demo_contact.png');
   await waitForScan(page);
-  const got = (await candidateTexts(page)).map((c) => c.text).sort();
-  expect(got).toEqual(fixture('demo_contact.png').pages[0]!.fields.map((f) => f.value).sort());
+  // Exact match: the three manifest fields plus the explicitly listed engine extra (labelled name).
+  await expectCandidatesEqualFixture(page, 'demo_contact.png', 0);
   await expectHighlightsMatch(page, 'demo_contact.png', 0);
   const { name } = await confirmAndExport(page, testInfo);
   expect(name).toBe('demo_contact-redacted.pdf');
