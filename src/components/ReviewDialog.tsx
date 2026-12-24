@@ -3,8 +3,12 @@ import type { ValidationCheck } from '../modules/validator/structure';
 import type { ProcessingState, ScanSummary } from '../modules/session/processing';
 import type { ApprovalStatus, ExportGate, ReviewCounts } from '../modules/review/review';
 import { Modal } from './Modal';
+import { AppearanceReviewNotice } from './AppearanceNotice';
+import type { AppearanceRegion, AppearanceScan } from '../modules/inspection/annotationAppearance';
 import { formatBytes, pageList, plural } from './labels';
 import { IconAlert, IconCheck, IconCircle, IconDownload, IconInfo, IconSpinner } from './icons';
+
+export type ExportFormat = 'pdf' | 'png';
 
 export type ExportState =
   | { status: 'idle' }
@@ -13,6 +17,7 @@ export type ExportState =
       status: 'done';
       url: string;
       fileName: string;
+      format: ExportFormat;
       size: number;
       pageCount: number;
       maskCount: number;
@@ -35,7 +40,16 @@ export function ReviewDialog(props: {
   counts: ReviewCounts;
   approval: ApprovalStatus;
   gate: ExportGate;
+  appearance: AppearanceScan;
+  uncoveredAppearances: AppearanceRegion[];
+  appearanceAcknowledged: boolean;
+  onAcknowledgeAppearances(value: boolean): void;
+  onRedactAppearances(): void;
   exportState: ExportState;
+  /** Pages in the open document; PNG output is offered only for a single page. */
+  pageCount: number;
+  exportFormat: ExportFormat;
+  onFormatChange(format: ExportFormat): void;
   onApprove(value: boolean): void;
   onExport(): void;
   onClose(): void;
@@ -166,11 +180,48 @@ export function ReviewDialog(props: {
           <div className="notice">
             <IconInfo />
             <p>
-              Automatic detection looks only for email addresses, phone numbers and dates, and it can miss information
-              or flag things that are not sensitive. <strong>Anything you don&rsquo;t redact stays visible</strong> in
-              the exported file. The export is a new PDF made of page images, so its text cannot be selected or searched.
+              Automatic detection looks for common kinds of personal information, and it can miss information or flag
+              things that are not sensitive. <strong>Anything you don&rsquo;t redact stays visible</strong> in the
+              exported file. The export is a new file made only of page images, so its text cannot be selected or
+              searched.
             </p>
           </div>
+
+          <AppearanceReviewNotice
+            scan={props.appearance}
+            uncovered={props.uncoveredAppearances}
+            acknowledged={props.appearanceAcknowledged}
+            onAcknowledge={props.onAcknowledgeAppearances}
+            onRedactAll={props.onRedactAppearances}
+          />
+
+          {props.pageCount === 1 && (
+            <fieldset className="format-choice" data-testid="export-format">
+              <legend>File type</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="export-format"
+                  value="pdf"
+                  checked={props.exportFormat === 'pdf'}
+                  onChange={() => props.onFormatChange('pdf')}
+                  data-testid="format-pdf"
+                />{' '}
+                PDF
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="export-format"
+                  value="png"
+                  checked={props.exportFormat === 'png'}
+                  onChange={() => props.onFormatChange('png')}
+                  data-testid="format-png"
+                />{' '}
+                PNG image
+              </label>
+            </fieldset>
+          )}
 
           <label className={`confirm-check${!canConfirm ? ' is-disabled' : ''}`}>
             <input
@@ -220,7 +271,7 @@ export function ReviewDialog(props: {
               <span className="muted"> · {formatBytes(ex.size)}</span>
             </p>
             <p>
-              {plural(ex.maskCount, 'redaction')} burned into {plural(ex.pageCount, 'page')}. All {ex.checks.length}{' '}
+              {plural(ex.maskCount, 'redaction')} burned into {ex.format === 'png' ? 'a new PNG image' : plural(ex.pageCount, 'page')}. All {ex.checks.length}{' '}
               mandatory output checks passed before the download was offered.
             </p>
             <p className="muted small" data-testid="export-limitations">

@@ -81,14 +81,23 @@ test('CSP is active in the production build and blocks remote connections', asyn
   await openApp(page);
   const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(csp).toContain("connect-src 'self'");
-  const result = await page.evaluate(async () => {
+  const { result, directives } = await page.evaluate(async () => {
+    // The standard `securitypolicyviolation` event is the browser-neutral signal
+    // that CSP (not a network error) blocked the request. Firefox does not report
+    // CSP violations as page console messages, so the console text is checked
+    // only in Chromium below (Week 6, PDS-N04).
+    const seen: string[] = [];
+    document.addEventListener('securitypolicyviolation', (e) => seen.push(e.effectiveDirective));
+    let outcome = 'fetched';
     try {
       await fetch('https://example.com/');
-      return 'fetched';
     } catch {
-      return 'blocked';
+      outcome = 'blocked';
     }
+    await new Promise((r) => setTimeout(r, 100)); // violation events are dispatched asynchronously
+    return { result: outcome, directives: seen };
   });
   expect(result).toBe('blocked');
-  expect(violations.join('\n')).toMatch(/Content Security Policy/);
+  expect(directives).toContain('connect-src');
+  if (test.info().project.name === 'chromium') expect(violations.join('\n')).toMatch(/Content Security Policy/);
 });

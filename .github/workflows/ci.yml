@@ -59,11 +59,29 @@ jobs:
       - name: Verify bundled runtime assets
         run: npm run verify:assets
 
+      # C-3: the bundle privacy assertion in privacy-static.test.ts returns early
+      # when dist/ does not exist (the unit step above runs before the build).
+      # Re-run it after the build with PDS_REQUIRE_DIST=1 so that a missing or
+      # unchecked bundle fails the job instead of passing silently.
+      - name: Bundle privacy assertions (post-build, dist/ required)
+        run: PDS_REQUIRE_DIST=1 npx vitest run --project unit tests/unit/privacy-static.test.ts
+
       - name: Dependency audit (production dependencies, high/critical fail)
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium and Firefox
+        run: npx playwright install --with-deps chromium firefox
 
-      - name: Browser tests against the production build
+      - name: Browser tests against the production build (Chromium)
         run: npx playwright test --project=chromium
+
+      - name: Browser tests against the production build (Firefox)
+        run: npx playwright test --project=firefox
+
+      # Offline release gate (G4): cold OCR run with OS-level egress blocked in a
+      # Linux network namespace. Ubuntu 24.04 runners restrict unprivileged user
+      # namespaces through AppArmor; the sysctl lifts that for this job only.
+      - name: Offline browser test (network namespace, egress blocked)
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          npm run test:offline

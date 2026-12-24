@@ -6,6 +6,8 @@ import type { DetectionProfile } from '../modules/detection/profiles';
 import { CATEGORY_NAME, CATEGORY_ORDER, CONFIDENCE_LABEL, categoryOf, entityName, maskSecret, pageStatusLabel, plural } from './labels';
 import { IconAlert, IconCheck, IconEye, IconInfo, IconRedact, IconRefresh, IconSpinner, IconTrash } from './icons';
 import { FindRedact, type SearchOutcome } from './FindRedact';
+import { AppearancePanel } from './AppearanceNotice';
+import type { AppearanceRegion, AppearanceScan } from '../modules/inspection/annotationAppearance';
 
 type GroupBy = 'category' | 'page';
 
@@ -38,6 +40,9 @@ export function SensitivePanel(props: {
   onManualReview(pageIndex: number, value: boolean): void;
   onStartRedact(): void;
   onOpenReview(): void;
+  appearance: AppearanceScan;
+  uncoveredAppearances: AppearanceRegion[];
+  onRedactAppearances(): void;
 }) {
   const [groupBy, setGroupBy] = useState<GroupBy>('category');
   const [finding, setFinding] = useState(false);
@@ -406,6 +411,7 @@ export function SensitivePanel(props: {
         )}
       </div>
 
+      <AppearancePanel scan={props.appearance} uncovered={props.uncoveredAppearances} onRedactAll={props.onRedactAppearances} />
       <HiddenInfo findings={props.findings} />
 
       <div className="info-foot">

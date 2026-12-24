@@ -18,3 +18,15 @@ export function activeTestFault(): ExportFault | undefined {
   }
   return undefined;
 }
+
+/**
+ * Test-faults build only: `?pds-test-fault=appearance-check-fails` makes the
+ * annotation/form appearance check fail on page 1, to prove that export is then
+ * blocked (fail closed). Removed from every other build like activeTestFault.
+ */
+export function appearanceCheckFault(): boolean {
+  if (import.meta.env.VITE_PDS_TEST_FAULTS === '1') {
+    return new URLSearchParams(window.location.search).get('pds-test-fault') === 'appearance-check-fails';
+  }
+  return false;
+}

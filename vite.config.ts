@@ -1,5 +1,9 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+
+/** Application version (package.json), shown in Help and as <meta name="pds-version"> for deployment checks. */
+const PDS_VERSION: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 /**
  * Content-Security-Policy for the production build (vite build / vite preview).
@@ -33,7 +37,7 @@ function cspPlugin(): Plugin {
     transformIndexHtml(html) {
       return html.replace(
         '<meta charset="UTF-8" />',
-        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />`,
+        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />\n    <meta name="pds-version" content="${PDS_VERSION}" />`,
       );
     },
   };
@@ -45,7 +49,10 @@ function cspPlugin(): Plugin {
  * (src/modules/exporter/testFaults.ts). Normal builds never define the flag.
  */
 export default defineConfig(({ mode }) => ({
-  define: mode === 'test-faults' ? { 'import.meta.env.VITE_PDS_TEST_FAULTS': JSON.stringify('1') } : {},
+  define: {
+    'import.meta.env.VITE_PDS_VERSION': JSON.stringify(PDS_VERSION),
+    ...(mode === 'test-faults' ? { 'import.meta.env.VITE_PDS_TEST_FAULTS': JSON.stringify('1') } : {}),
+  },
   plugins: [react(), cspPlugin()],
   // Loopback only: the app is never exposed on a LAN interface by default.
   server: { host: '127.0.0.1', port: 5173, strictPort: true },

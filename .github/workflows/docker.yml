@@ -1,0 +1,47 @@
+name: Docker image
+
+# Builds the production image and smoke-tests it locally on the runner, run the
+# way the infrastructure repository's Compose file runs it. Nothing is pushed or
+# published: releasing an image is a separate, manually approved step
+# (docs/DEPLOYMENT.md). Compose and Traefik live in the infrastructure repository.
+on:
+  pull_request:
+    branches: [main, development]
+  push:
+    branches: [main, development]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build and smoke-test the static image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image (no push)
+        run: |
+          docker build -t pds-web:ci .
+          docker image inspect pds-web:ci --format '{{.Id}} {{.Size}}'
+
+      - name: Run (as the infrastructure Compose file does) and wait for HTTP
+        run: |
+          docker run -d --name pds -e PORT=8080 -e SERVER_PORT=8080 -p 127.0.0.1:8080:8080 pds-web:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+          curl -fsS -o /dev/null http://127.0.0.1:8080/
+
+      - name: Header, MIME and method smoke test
+        run: EXPECT_VERSION="$(jq -r .version package.json)" bash deploy/scripts/smoke-test.sh http://127.0.0.1:8080
+
+      - name: Container logs (no document data is ever sent to the server)
+        if: always()
+        run: docker logs pds 2>&1 | tail -n 50

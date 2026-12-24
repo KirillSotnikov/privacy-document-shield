@@ -48,6 +48,11 @@ export function HelpDialog(props: { open: boolean; onClose(): void }) {
         <li>Anything you don&rsquo;t redact stays visible in the exported file.</li>
         <li>The exported PDF contains page images only; its text cannot be selected or searched.</li>
         <li>Output checks verify the redacted areas and the file structure. They do not guarantee anonymity.</li>
+        <li>
+          Comments, form fields and other annotations that are drawn on a PDF page are part of the page image and stay
+          visible unless you redact them. Before export you are asked to redact them or keep them.
+        </li>
+        <li>Rotated or sideways text, and text touching the page edge, may not be detected. Check those areas yourself.</li>
       </ul>
       <h3 className="help-h">Keyboard shortcuts</h3>
       <table className="kbd-table">
@@ -90,6 +95,9 @@ export function HelpDialog(props: { open: boolean; onClose(): void }) {
           </tr>
         </tbody>
       </table>
+      <p className="muted small" data-testid="app-version">
+        Privacy Document Shield {import.meta.env.VITE_PDS_VERSION ?? 'dev'} · research prototype · use synthetic documents
+      </p>
     </Modal>
   );
 }
