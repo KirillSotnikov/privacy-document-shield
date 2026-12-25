@@ -1,0 +1,29 @@
+# Build context for the static image: only what `npm ci` + `npm run build` need.
+# Never send secrets, private notes, academic documents, test corpora or local
+# build output to the Docker daemon.
+.git
+.github
+node_modules
+dist
+dist-test-faults
+coverage
+playwright-report
+test-results
+benchmark
+fixtures
+docs
+design
+claude
+recording
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.crt
+**/*.p12
+**/*.docx
+**/*.pptx
+**/*.zip
+*.log
+.idea
+.vscode

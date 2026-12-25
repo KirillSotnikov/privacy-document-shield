@@ -6,6 +6,13 @@
  *
  *   BENCH_SPLIT=dev      (default) development split only; prints a summary
  *   BENCH_SPLIT=all      dev + held-out; writes docs/detection/results/*
+ *   BENCH_OUT=<dir>      write all result files to <dir> (any split)
+ *
+ * Week 6 additions (frozen before the held-out run, see 03_EXPERIMENTAL_PROTOCOL):
+ *  - shared-scope comparison: only the three types the legacy baseline A was
+ *    built for (e-mail, phone, calendar date), matched by class on both sides;
+ *  - per-template (document type) breakdown;
+ *  - raw per-page predictions and match decisions (boxes and types only).
  *
  * Output never contains detected values: only entity names, counts, rates and
  * timings. OCR results are cached in benchmark/ocr-cache (gitignored, synthetic).
@@ -26,8 +33,9 @@ import { ROOT } from '../helpers/fixtures';
 
 const CORPUS = join(ROOT, 'benchmark/corpus');
 const CACHE = join(ROOT, 'benchmark/ocr-cache');
-const RESULTS = join(ROOT, 'docs/detection/results');
+const RESULTS = process.env.BENCH_OUT ?? join(ROOT, 'docs/detection/results');
 const SPLIT = process.env.BENCH_SPLIT ?? 'dev';
+const WRITE = SPLIT === 'all' || !!process.env.BENCH_OUT;
 
 interface GtField { entity: EntityType; alt: EntityType[]; group: 'G1' | 'G2' | 'G3' | 'R'; text: string; bbox: [number, number, number, number] }
 interface GtPage { id: string; split: 'dev' | 'heldout'; template: string; condition: 'clean' | 'degraded'; font: string; negative: boolean; file: string; fields: GtField[] }
@@ -74,6 +82,26 @@ function locMatch(p: Pred, g: GtField) {
 const coverage = (p: Pred, g: GtField) => inter(p.box, g.bbox) / Math.max(1, area(g.bbox));
 const strictOk = (p: Pred, g: GtField) => p.entity === g.entity || g.alt.includes(p.entity);
 const lenientOk = (p: Pred, g: GtField) => strictOk(p, g) || CATALOG[p.entity].category === CATALOG[g.entity].category;
+
+/**
+ * Shared scope (frozen before the held-out run): the three types legacy A targets.
+ * Ground truth: EMAIL_ADDRESS, PHONE_NUMBER and full calendar dates (DATE_OF_BIRTH,
+ * MEDICAL_APPOINTMENT_DATE). Card expiry (MM/YY) is not a calendar date and is excluded.
+ * Predictions of both methods are mapped to the same classes; all others are out of scope.
+ */
+type SharedClass = 'email' | 'phone' | 'date';
+const SHARED_GT: Partial<Record<EntityType, SharedClass>> = { EMAIL_ADDRESS: 'email', PHONE_NUMBER: 'phone', DATE_OF_BIRTH: 'date', MEDICAL_APPOINTMENT_DATE: 'date' };
+function sharedClassOfPred(e: EntityType): SharedClass | null {
+  if (e === 'EMAIL_ADDRESS') return 'email';
+  if (e === 'PHONE_NUMBER' || e === 'FAX_NUMBER') return 'phone';
+  if (e === 'DATE' || e === 'DATE_OF_BIRTH' || (e.endsWith('_DATE') && e !== 'CARD_EXPIRATION_DATE')) return 'date';
+  return null;
+}
+function sharedView(page: GtPage, preds: Pred[]): { page: GtPage; preds: Pred[] } {
+  const fields = page.fields.filter((f) => SHARED_GT[f.entity]).map((f) => ({ ...f, alt: [] as EntityType[] }));
+  return { page: { ...page, fields }, preds: preds.filter((p) => sharedClassOfPred(p.entity)) };
+}
+const sharedOk = (p: Pred, g: GtField) => sharedClassOfPred(p.entity) === SHARED_GT[g.entity];
 
 interface PageEval {
   page: GtPage;
@@ -206,6 +234,8 @@ describe.skipIf(!manifest)('detection benchmark (synthetic corpus, real OCR)', (
   const pages = (manifest?.pages ?? []).filter((p) => SPLIT === 'all' || p.split === SPLIT);
   const ocrs = new Map<string, { ocr: OcrPageResult; ocrMs: number }>();
   const evals = new Map<Method, PageEval[]>(METHODS.map((m) => [m, []]));
+  const sharedEvals = new Map<Method, { page: GtPage; tp: number; fp: number; fn: number; byClass: Record<string, Counts> }[]>(METHODS.map((m) => [m, []]));
+  const raw: unknown[] = [];
   const timings = new Map<Method, { id: string; split: string; condition: string; ms: number }[]>(METHODS.map((m) => [m, []]));
   const profileMs: number[] = [];
 
@@ -229,6 +259,26 @@ describe.skipIf(!manifest)('detection benchmark (synthetic corpus, real OCR)', (
         const strict = evaluate(p, preds, strictOk);
         const len = evaluate(p, preds, lenientOk);
         evals.get(m)!.push({ page: p, ...strict, lenientTp: len.tp.length, lenientFp: len.fp.length });
+        const sv = sharedView(p, preds);
+        const sh = evaluate(sv.page, sv.preds, sharedOk);
+        const byClass: Record<string, Counts> = {};
+        const bump = (k: string, d: Partial<Counts>) => {
+          const c = (byClass[k] ??= { tp: 0, fp: 0, fn: 0 });
+          c.tp += d.tp ?? 0;
+          c.fp += d.fp ?? 0;
+          c.fn += d.fn ?? 0;
+        };
+        for (const t of sh.tp) bump(SHARED_GT[t.g.entity]!, { tp: 1 });
+        for (const g of sh.fn) bump(SHARED_GT[g.entity]!, { fn: 1 });
+        for (const x of sh.fp) bump(sharedClassOfPred(x.entity)!, { fp: 1 });
+        sharedEvals.get(m)!.push({ page: p, tp: sh.tp.length, fp: sh.fp.length, fn: sh.fn.length, byClass });
+        const gi = (g: GtField) => p.fields.indexOf(g);
+        raw.push({
+          page: p.id, split: p.split, template: p.template, condition: p.condition, negative: p.negative, method: m, ms: r3(ms),
+          predictions: preds.map((x) => ({ entity: x.entity, box: x.box.map(Math.round), selected: x.selected })),
+          strict: { tp: strict.tp.map((t) => ({ gt: gi(t.g), entity: t.g.entity, pred: preds.indexOf(t.p), coverage: r3(t.cov) })), fn: strict.fn.map((g) => ({ gt: gi(g), entity: g.entity })), fp: strict.fp.map((x) => preds.indexOf(x)) },
+          shared: { tp: sh.tp.length, fp: sh.fp.length, fn: sh.fn.length },
+        });
         timings.get(m)!.push({ id: p.id, split: p.split, condition: p.condition, ms });
       }
       // Profile change cost: re-applying a profile to the already analysed candidates (no OCR, no recognizers).
@@ -297,8 +347,58 @@ describe.skipIf(!manifest)('detection benchmark (synthetic corpus, real OCR)', (
     const json = JSON.stringify(out);
     for (const p of pages) for (const f of p.fields) for (const part of f.text.split(/\s+/)) if (part.length >= 6) expect(json.includes(part), 'value leaked into results').toBe(false);
 
+    // Shared-scope comparison (A's three types, class matching on both sides).
+    const sharedCsv = ['split,condition,method,class,tp,fp,fn,precision,recall,f1'];
+    const sharedSummary: Record<string, unknown> = {};
+    for (const s of slices) {
+      for (const m of METHODS) {
+        const ev = sharedEvals.get(m)!.filter((e) => e.page.split === s.split && e.page.condition === s.condition);
+        const tot: Counts = { tp: 0, fp: 0, fn: 0 };
+        const cls: Record<string, Counts> = {};
+        for (const e of ev) {
+          tot.tp += e.tp;
+          tot.fp += e.fp;
+          tot.fn += e.fn;
+          for (const [k, c] of Object.entries(e.byClass)) {
+            const t = (cls[k] ??= { tp: 0, fp: 0, fn: 0 });
+            t.tp += c.tp;
+            t.fp += c.fp;
+            t.fn += c.fn;
+          }
+        }
+        const classRows = Object.entries(cls).sort().map(([k, c]) => ({ class: k, ...c, ...prf(c) }));
+        const macro = classRows.filter((r) => r.tp + r.fn > 0 && r.f1 !== null);
+        sharedSummary[`${s.split}/${s.condition}/${m}`] = { micro: { ...tot, ...prf(tot) }, macroF1: macro.length ? macro.reduce((a, r) => a + r.f1!, 0) / macro.length : null, byClass: classRows };
+        sharedCsv.push([s.split, s.condition, m, 'ALL(micro)', tot.tp, tot.fp, tot.fn, ...Object.values(prf(tot)).map(r3)].join(','));
+        for (const r of classRows) sharedCsv.push([s.split, s.condition, m, r.class, r.tp, r.fp, r.fn, r3(r.precision), r3(r.recall), r3(r.f1)].join(','));
+      }
+    }
+    // Per document type (template) and condition, strict full scope.
+    const tplCsv = ['split,condition,template,method,pages,tp,fp,fn,precision,recall,f1'];
+    for (const m of METHODS) {
+      const groups = new Map<string, PageEval[]>();
+      for (const e of evals.get(m)!) {
+        const k = `${e.page.split},${e.page.condition},${e.page.template}`;
+        groups.set(k, [...(groups.get(k) ?? []), e]);
+      }
+      for (const [k, ev] of [...groups.entries()].sort()) {
+        const c = ev.reduce((a, e) => ({ tp: a.tp + e.tp.length, fp: a.fp + e.fp.length, fn: a.fn + e.fn.length }), { tp: 0, fp: 0, fn: 0 });
+        const [sp, co, tp] = k.split(',');
+        tplCsv.push([sp, co, tp, m, ev.length, c.tp, c.fp, c.fn, ...Object.values(prf(c)).map(r3)].join(','));
+      }
+    }
+    const rawJson = JSON.stringify(raw);
+    for (const p of pages) for (const f of p.fields) for (const part of f.text.split(/\s+/)) if (part.length >= 6) expect(rawJson.includes(part), 'value leaked into raw output').toBe(false);
+
     console.info(JSON.stringify({ gates, A: g.A.micro, Bany: g['B-any'].micro, Blisted: bAll.micro, Bsel: bSel.micro }, null, 1));
-    if (SPLIT === 'all') {
+    if (WRITE) {
+      mkdirSync(RESULTS, { recursive: true });
+      writeFileSync(join(RESULTS, 'benchmark-shared-scope.json'), `${JSON.stringify({ definition: 'GT: EMAIL_ADDRESS, PHONE_NUMBER, DATE_OF_BIRTH, MEDICAL_APPOINTMENT_DATE; predictions mapped to email/phone/date classes (CARD_EXPIRATION_DATE excluded); same location rule, one-to-one', results: sharedSummary }, null, 2)}\n`);
+      writeFileSync(join(RESULTS, 'benchmark-shared-scope.csv'), `${sharedCsv.join('\n')}\n`);
+      writeFileSync(join(RESULTS, 'benchmark-by-template.csv'), `${tplCsv.join('\n')}\n`);
+      writeFileSync(join(RESULTS, 'benchmark-raw-pages.json'), `${rawJson}\n`);
+    }
+    if (WRITE) {
       mkdirSync(RESULTS, { recursive: true });
       writeFileSync(join(RESULTS, 'benchmark-summary.json'), `${JSON.stringify(out, null, 2)}\n`);
       writeFileSync(join(RESULTS, 'benchmark-by-entity.csv'), `${entityCsv.join('\n')}\n`);

@@ -108,7 +108,7 @@ export async function inspectPdf(doc: PDFDocumentProxy, bytes: Uint8Array): Prom
     const sigs = all.filter((f) => f.type === 'signature').length;
     out.push(
       all.length
-        ? finding('forms', 'Form fields', 'found', `${all.length} field${all.length > 1 ? 's' : ''}, ${filled} filled in. Filled values appear on the page and are scanned like other text.`, filled > 0)
+        ? finding('forms', 'Form fields', 'found', `${all.length} field${all.length > 1 ? 's' : ''}, ${filled} filled in. Values drawn on the page are scanned like other text and stay visible in the export unless redacted.`, filled > 0)
         : finding('forms', 'Form fields', 'not-found'),
     );
     out.push(sigs ? finding('signatures', 'Digital signatures', 'found', `${sigs} signature field${sigs > 1 ? 's' : ''}. Signer certificates can contain names.`, true) : finding('signatures', 'Digital signatures', 'not-found'));
@@ -157,7 +157,7 @@ export async function inspectPdf(doc: PDFDocumentProxy, bytes: Uint8Array): Prom
     const notes = total - links;
     out.push(
       notes
-        ? finding('annotations', 'Comments and annotations', 'found', `${notes} annotation${notes > 1 ? 's' : ''} (${[...c.entries()].filter(([k]) => k !== 'Link').map(([k, v]) => `${v} ${k}`).join(', ')}). Comment text can contain names and notes.`, true)
+        ? finding('annotations', 'Comments and annotations', 'found', `${notes} annotation${notes > 1 ? 's' : ''} (${[...c.entries()].filter(([k]) => k !== 'Link').map(([k, v]) => `${v} ${k}`).join(', ')}). Comment text that is not drawn on the page is not exported; anything drawn on the page is listed under Annotations & form fields.`, true)
         : finding('annotations', 'Comments and annotations', ann.value.complete ? 'not-found' : 'not-inspected'),
     );
     out.push(links ? finding('links', 'Links', 'found', `${links} link${links > 1 ? 's' : ''}. Link targets were not opened.`) : finding('links', 'Links', 'not-found'));

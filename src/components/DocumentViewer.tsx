@@ -4,6 +4,7 @@ import type { ProcessingState } from '../modules/session/processing';
 import type { Redaction } from '../modules/review/review';
 import type { NormalizedRect } from '../types/contracts';
 import { PageView } from './PageView';
+import type { AppearanceRegion } from '../modules/inspection/annotationAppearance';
 import type { RedactionHandlers, Tool, ViewMode } from './RedactionLayer';
 import {
   IconEye,
@@ -54,6 +55,8 @@ export function DocumentViewer(
     onUndo(): void;
     onRedo(): void;
     onCurrentPage(i: number): void;
+    /** Visible annotation/form areas (outlined in review mode). */
+    appearanceRegions: AppearanceRegion[];
   } & RedactionHandlers,
 ) {
   const { pageSizes } = props;
@@ -297,6 +300,7 @@ export function DocumentViewer(
               onAddManual={props.onAddManual}
               onSetSelected={props.onSetSelected}
               onRemove={props.onRemove}
+              appearanceRegions={props.appearanceRegions}
             />
           ))}
         </div>

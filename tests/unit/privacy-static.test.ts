@@ -65,9 +65,11 @@ describe('local OCR assets', () => {
 
 describe('export fault-injection hook (negative tests only)', () => {
   it('is only enabled for the dedicated test-faults build mode', () => {
-    expect(config.define ?? {}).toEqual({});
-    expect(resolveConfig('development').define ?? {}).toEqual({});
-    expect(resolveConfig('test-faults').define).toEqual({ 'import.meta.env.VITE_PDS_TEST_FAULTS': '"1"' });
+    // rc.2: every build defines only the app version; the fault flag exists in test-faults mode alone.
+    const version = { 'import.meta.env.VITE_PDS_VERSION': JSON.stringify(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version) };
+    expect(config.define ?? {}).toEqual(version);
+    expect(resolveConfig('development').define ?? {}).toEqual(version);
+    expect(resolveConfig('test-faults').define).toEqual({ ...version, 'import.meta.env.VITE_PDS_TEST_FAULTS': '"1"' });
   });
   it('is not present in the production bundle', () => {
     const dist = join(ROOT, 'dist', 'assets');
@@ -75,8 +77,13 @@ describe('export fault-injection hook (negative tests only)', () => {
     try {
       files = readdirSync(dist).filter((f) => f.endsWith('.js'));
     } catch {
-      return; // no production build in this checkout (unit-only run); covered by the e2e build gate
+      // No production build in this checkout (unit-only run before `npm run build`).
+      // C-3: the post-build gate sets PDS_REQUIRE_DIST=1 (CI step "Bundle privacy
+      // assertions (post-build)"), so a missing build can no longer pass silently there.
+      if (process.env.PDS_REQUIRE_DIST === '1') throw new Error('dist/assets is missing: run `npm run build` before the post-build privacy gate');
+      return;
     }
+    expect(files.length, 'production bundle contains JavaScript').toBeGreaterThan(0);
     for (const f of files) expect(readFileSync(join(dist, f), 'utf8'), f).not.toContain('pds-test-fault');
   });
 });

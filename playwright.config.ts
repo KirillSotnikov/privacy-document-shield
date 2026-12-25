@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Projects
  *  - chromium: all functional, privacy and negative tests.
+ *  - firefox:  the same suite in Playwright's Firefox build.
  *  - offline:  cold OCR run with OS-level egress blocked; run only through
  *              `npm run test:offline` (Linux network namespace).
  *  - evidence: UX screenshots with synthetic fixtures → docs/evidence/ux/
@@ -51,6 +52,12 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: /(offline|evidence)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // Same functional/privacy/negative suite in Firefox (PDS-N04 portability).
+      name: 'firefox',
+      testIgnore: /(offline|evidence)\.spec\.ts/,
+      use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'evidence',

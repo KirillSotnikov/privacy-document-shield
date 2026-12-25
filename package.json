@@ -1,6 +1,6 @@
 {
   "name": "privacy-document-shield",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.4",
   "private": true,
   "description": "Local-first browser app: automatic local OCR and PII suggestions, document-wide review, verified redacted PDF export (MSIT capstone).",
   "license": "UNLICENSED",

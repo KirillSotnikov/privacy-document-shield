@@ -9,6 +9,7 @@ import { checkDescriptor, inspectFile } from '../intake/intake';
 import type { ResourceLimits } from '../intake/limits';
 import { createPageCanvas, decodeImage, releaseCanvas } from '../renderer/image';
 import { openPdf, type NativeTextItem, type PageSize } from '../renderer/pdf';
+import type { PageAppearanceResult } from '../inspection/annotationAppearance';
 import type { DocumentFinding } from '../detection/types';
 import { inspectImage } from '../inspection/imageMetadata';
 
@@ -36,6 +37,8 @@ export interface LoadedDocument {
   nativeText(pageIndex: number): Promise<NativeTextItem[] | null>;
   /** Hidden-content and metadata inspection (findings never contain raw values). */
   inspectHiddenContent(): Promise<DocumentFinding[]>;
+  /** Visible annotation/form-field areas of a PDF page; null for images (no annotations). */
+  annotationAppearance(pageIndex: number): Promise<PageAppearanceResult | null>;
   dispose(): Promise<void>;
 }
 
@@ -62,6 +65,7 @@ export async function loadDocument(file: File, limits: ResourceLimits): Promise<
       renderPreview: (i, w) => pdf.renderPreview(i, w),
       nativeText: (i) => pdf.textItems(i),
       inspectHiddenContent: () => pdf.inspect(),
+      annotationAppearance: (i) => pdf.annotationAppearance(i),
       dispose: () => pdf.destroy(),
     };
   }
@@ -93,6 +97,9 @@ export async function loadDocument(file: File, limits: ResourceLimits): Promise<
     },
     async inspectHiddenContent() {
       return imageFindings;
+    },
+    async annotationAppearance() {
+      return null;
     },
     async dispose() {
       releaseCanvas(page?.canvas);

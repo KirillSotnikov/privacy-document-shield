@@ -3,6 +3,7 @@ import type { LoadedDocument, PageSize } from '../modules/session/documentLoader
 import type { PageScanState } from '../modules/session/processing';
 import type { Redaction } from '../modules/review/review';
 import { releaseCanvas } from '../modules/renderer/image';
+import { appearanceLabel, type AppearanceRegion } from '../modules/inspection/annotationAppearance';
 import { RedactionLayer, type RedactionHandlers, type Tool, type ViewMode } from './RedactionLayer';
 import { pageStatusLabel } from './labels';
 import { IconAlert, IconSpinner } from './icons';
@@ -31,6 +32,7 @@ export const PageView = memo(function PageView(
     activeId: string | null;
     tool: Tool;
     viewMode: ViewMode;
+    appearanceRegions: AppearanceRegion[];
   } & RedactionHandlers,
 ) {
   const { doc, pageIndex, size } = props;
@@ -138,6 +140,25 @@ export const PageView = memo(function PageView(
             {renderError ? 'This page could not be displayed.' : <IconSpinner size={22} />}
           </div>
         )}
+        {props.viewMode === 'review' &&
+          props.appearanceRegions
+            .filter((r) => r.pageIndex === pageIndex)
+            .map((r) => (
+              <div
+                key={r.id}
+                className="appearance-outline"
+                data-testid="appearance-outline"
+                data-kind={r.kind}
+                title={`${appearanceLabel(r)}: drawn on the page`}
+                aria-hidden="true"
+                style={{
+                  left: `${r.region.x * 100}%`,
+                  top: `${r.region.y * 100}%`,
+                  width: `${r.region.w * 100}%`,
+                  height: `${r.region.h * 100}%`,
+                }}
+              />
+            ))}
         <RedactionLayer
           pageIndex={pageIndex}
           redactions={props.redactions}

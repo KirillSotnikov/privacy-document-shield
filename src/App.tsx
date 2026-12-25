@@ -24,6 +24,14 @@ import { OcrCancelledError, OcrEngine } from './modules/ocr/ocrEngine';
 import { applyProfile, createEngine, PROFILES, type DetectionProfile } from './modules/detection';
 import { analyzeOcrPage, type PageAnalysis } from './modules/detection/pagePipeline';
 import { searchPages } from './modules/detection/search';
+import {
+  acknowledgementKey,
+  appearanceGate,
+  uncoveredRegions,
+  type AppearanceGate,
+  type AppearanceRegion,
+  type AppearanceScan,
+} from './modules/inspection/annotationAppearance';
 import type { Candidate, DocumentFinding } from './modules/detection/types';
 import { BarcodeScanner } from './modules/visual/barcodeScanner';
 import {
@@ -33,19 +41,21 @@ import {
   reviewCounts,
   reviewReducer,
   selectedMasks,
+  type ExportGate,
   type Redaction,
   type ReviewAction,
 } from './modules/review/review';
-import { ExportCancelledError, exportMaskedPdf } from './modules/exporter/exportMaskedPdf';
+import { ExportCancelledError, exportMaskedPdf, type ExportStage } from './modules/exporter/exportMaskedPdf';
+import { exportMaskedPng } from './modules/exporter/exportMaskedPng';
 import { redactedFileName } from './modules/exporter/filename';
-import { activeTestFault } from './modules/exporter/testFaults';
+import { activeTestFault, appearanceCheckFault } from './modules/exporter/testFaults';
 import { AppHeader } from './components/AppHeader';
 import { UploadScreen } from './components/UploadScreen';
 import { DocumentInfoBar, type DocInfo } from './components/DocumentInfoBar';
 import { PageSidebar } from './components/PageSidebar';
 import { DocumentViewer, type NavRequest } from './components/DocumentViewer';
 import { SensitivePanel } from './components/SensitivePanel';
-import { ReviewDialog, type ExportState } from './components/ReviewDialog';
+import { ReviewDialog, type ExportFormat, type ExportState } from './components/ReviewDialog';
 import { HelpDialog } from './components/HelpDialog';
 import { ProfileDialog } from './components/ProfileDialog';
 import { isLowConfidence } from './components/SensitivePanel';
@@ -78,6 +88,17 @@ function triggerDownload(url: string, fileName: string) {
   a.remove();
 }
 
+
+const EMPTY_REGIONS: AppearanceRegion[] = [];
+
+/** Pending or failed annotation checks block first; then the normal review gate; then the visible-area confirmation. */
+function combineGates(base: ExportGate, appearance: AppearanceGate): ExportGate {
+  if (!appearance.available && !appearance.needsAcknowledgement) return { available: false, reason: appearance.reason };
+  if (!base.available) return base;
+  if (!appearance.available) return { available: false, reason: appearance.reason };
+  return base;
+}
+
 export default function App() {
   const guard = useRef(createGenerationGuard());
   const docRef = useRef<LoadedDocument | null>(null);
@@ -103,6 +124,8 @@ export default function App() {
   const [processing, dispatchProcessing] = useReducer(processingReducer, initialProcessingState);
   const [review, dispatchReview] = useReducer(reviewReducer, initialReviewState);
   const [exportState, setExportState] = useState<ExportState>({ status: 'idle' });
+  /** Output format; PNG is offered for single-page documents only. */
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf');
   const [activeIdRaw, setActiveId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('select');
   const [viewMode, setViewMode] = useState<ViewMode>('review');
@@ -120,11 +143,17 @@ export default function App() {
   const [pageFindings, setPageFindings] = useState<Record<number, DocumentFinding[]>>({});
   /** Find & Redact matches the user chose to redact (they are not part of any scanned page's results). */
   const [searchCandidates, setSearchCandidates] = useState<Candidate[]>([]);
+  /** Visible annotation and form-field areas (PDF only); export waits for this check. */
+  const [appearance, setAppearance] = useState<AppearanceScan>({ status: 'not-applicable' });
+  /** The uncovered set the user confirmed to keep visible (see acknowledgementKey). */
+  const [appearanceAck, setAppearanceAck] = useState<string | null>(null);
 
   const summary = useMemo(() => summarizeProcessing(processing), [processing]);
   const counts = useMemo(() => reviewCounts(review), [review]);
   const approval = approvalStatus(review);
-  const gate = exportGate(review, summary);
+  const masks = useMemo(() => selectedMasks(review), [review]);
+  const uncovered = useMemo(() => uncoveredRegions(appearance, masks), [appearance, masks]);
+  const gate = combineGates(exportGate(review, summary), appearanceGate(appearance, uncovered, appearanceAck));
   const candidates = useMemo(() => {
     const m = new Map<string, Candidate>();
     for (const p of processing.pages) for (const c of p.candidates) m.set(c.id, c);
@@ -145,9 +174,9 @@ export default function App() {
   const activeId = activeIdRaw && review.redactions.some((r) => r.id === activeIdRaw) ? activeIdRaw : null;
 
   // Latest values for callbacks that must not be recreated on every change.
-  const latest = useRef({ review, summary, docInfo, gate });
+  const latest = useRef({ review, summary, docInfo, gate, exportFormat, appearance, appearanceAck, uncovered });
   useLayoutEffect(() => {
-    latest.current = { review, summary, docInfo, gate };
+    latest.current = { review, summary, docInfo, gate, exportFormat, appearance, appearanceAck, uncovered };
   });
 
   const announce = useCallback((text: string) => setAnnouncement(text), []);
@@ -168,6 +197,7 @@ export default function App() {
     if (exportUrlRef.current) URL.revokeObjectURL(exportUrlRef.current);
     exportUrlRef.current = null;
     setExportState({ status: 'idle' });
+    setExportFormat('pdf');
   }, []);
 
   /** Synchronously detach and release everything owned by the current session. */
@@ -220,6 +250,8 @@ export default function App() {
     setDocFindings([]);
     setPageFindings({});
     setSearchCandidates([]);
+    setAppearance({ status: 'not-applicable' });
+    setAppearanceAck(null);
   }, []);
 
   const resetSession = useCallback(
@@ -316,6 +348,33 @@ export default function App() {
     [announce],
   );
 
+  /**
+   * Find areas where annotation or form-field appearances are drawn on the page.
+   * Any page that cannot be analysed blocks export (fail closed).
+   */
+  const checkAppearances = useCallback(async (d: LoadedDocument, gen: number) => {
+    const regions: AppearanceRegion[] = [];
+    const failed: number[] = [];
+    let annotations = 0;
+    let notVisible = 0;
+    for (let i = 0; i < d.pageCount; i++) {
+      try {
+        if (i === 0 && appearanceCheckFault()) throw new Error('test fault');
+        const r = await d.annotationAppearance(i);
+        if (r) {
+          regions.push(...r.regions);
+          annotations += r.annotations;
+          notVisible += r.notVisible;
+        }
+      } catch {
+        failed.push(i);
+      }
+      if (!guard.current.isCurrent(gen)) return;
+      setAppearance({ status: 'pending', checked: i + 1, total: d.pageCount });
+    }
+    setAppearance(failed.length ? { status: 'failed', pages: failed } : { status: 'done', annotations, notVisible, regions });
+  }, []);
+
   const handleFile = useCallback(
     async (file: File) => {
       const gen = guard.current.next();
@@ -345,6 +404,10 @@ export default function App() {
             if (guard.current.isCurrent(gen))
               setDocFindings([{ id: 'inspect-failed', kind: 'inspection', status: 'failed', label: 'Hidden content check', detail: 'Metadata and hidden content could not be checked.' }]);
           });
+        if (d.kind === 'pdf') {
+          setAppearance({ status: 'pending', checked: 0, total: d.pageCount });
+          void checkAppearances(d, gen);
+        }
         setLeftOpen(d.pageCount > 1 && window.innerWidth >= 960);
         setRightOpen(true);
         setPhase('open');
@@ -361,7 +424,7 @@ export default function App() {
         setInputKey((k) => k + 1);
       }
     },
-    [teardown, clearUi, announce, startThumbnails, startScan],
+    [teardown, clearUi, announce, startThumbnails, startScan, checkAppearances],
   );
 
   /* ---------------------------------------------------------------------- */
@@ -421,6 +484,17 @@ export default function App() {
     },
     [announce],
   );
+  /** Add one manual redaction over every visible annotation/form area that is not yet covered. */
+  const onRedactAppearances = useCallback(() => {
+    const list = latest.current.uncovered;
+    if (!list.length) return;
+    for (const r of list) dispatchReview({ type: 'add-manual', pageIndex: r.pageIndex, region: r.region });
+    setAppearanceAck(null);
+    announce(`${plural(list.length, 'redaction')} added over visible annotation and form areas.`);
+  }, [announce]);
+  const onAcknowledgeAppearances = useCallback((value: boolean) => {
+    setAppearanceAck(value ? acknowledgementKey(latest.current.uncovered) : null);
+  }, []);
   const onSetSelected = useCallback(
     (id: string, selected: boolean) => dispatchReview({ type: 'set-selected', ids: [id], selected }),
     [],
@@ -513,7 +587,8 @@ export default function App() {
     const d = docRef.current;
     const { review: rv, summary: sm, docInfo: info } = latest.current;
     if (!d || !info || exportBusyRef.current) return; // duplicate exports are ignored
-    if (!exportGate(rv, sm).available) return;
+    const { appearance: ap, appearanceAck: ack } = latest.current;
+    if (!combineGates(exportGate(rv, sm), appearanceGate(ap, uncoveredRegions(ap, selectedMasks(rv)), ack)).available) return;
     exportBusyRef.current = true;
     if (exportUrlRef.current) URL.revokeObjectURL(exportUrlRef.current);
     exportUrlRef.current = null;
@@ -521,29 +596,28 @@ export default function App() {
     const token = ++exportTokenRef.current;
     const live = () => guard.current.isCurrent(gen) && exportTokenRef.current === token;
     const masks = selectedMasks(rv);
+    const format: ExportFormat = latest.current.exportFormat === 'png' && d.pageCount === 1 ? 'png' : 'pdf';
     setDialog('review');
     setExportState({ status: 'running', stage: 'applying', page: 1, pageCount: d.pageCount });
     announce('Export started. Applying redactions…');
     try {
-      const result = await exportMaskedPdf(d, masks, {
-        limits,
-        fault: activeTestFault(),
-        onStage: (stage, det) => {
-          if (!live()) return;
-          setExportState({ status: 'running', stage, page: det?.page ?? 0, pageCount: det?.pageCount ?? d.pageCount });
-          if (stage === 'verifying') announce('Checking exported file…');
-        },
-        isCancelled: () => !live(),
-      });
+      const onStage = (stage: ExportStage, det?: { page: number; pageCount: number }) => {
+        if (!live()) return;
+        setExportState({ status: 'running', stage, page: det?.page ?? 0, pageCount: det?.pageCount ?? d.pageCount });
+        if (stage === 'verifying') announce('Checking exported file…');
+      };
+      const common = { fault: activeTestFault(), onStage, isCancelled: () => !live() };
+      const result = format === 'png' ? await exportMaskedPng(d, masks, common) : await exportMaskedPdf(d, masks, { ...common, limits });
       if (!live()) return;
       if (result.passed) {
-        const url = URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: 'application/pdf' }));
+        const url = URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: format === 'png' ? 'image/png' : 'application/pdf' }));
         exportUrlRef.current = url;
-        const fileName = redactedFileName(info.name);
+        const fileName = redactedFileName(info.name, format);
         setExportState({
           status: 'done',
           url,
           fileName,
+          format,
           size: result.bytes.length,
           pageCount: result.pageCount,
           maskCount: result.maskCount,
@@ -678,6 +752,7 @@ export default function App() {
               onAddManual={onAddManual}
               onSetSelected={onSetSelected}
               onRemove={onRemove}
+              appearanceRegions={appearance.status === 'done' ? appearance.regions : EMPTY_REGIONS}
             />
             {rightOpen && (
               <SensitivePanel
@@ -706,6 +781,9 @@ export default function App() {
                   setTool('redact');
                 }}
                 onOpenReview={() => setDialog('review')}
+                appearance={appearance}
+                uncoveredAppearances={uncovered}
+                onRedactAppearances={onRedactAppearances}
               />
             )}
           </div>
@@ -735,7 +813,15 @@ export default function App() {
         counts={counts}
         approval={approval}
         gate={gate}
+        appearance={appearance}
+        uncoveredAppearances={uncovered}
+        appearanceAcknowledged={uncovered.length > 0 && appearanceAck === acknowledgementKey(uncovered)}
+        onAcknowledgeAppearances={onAcknowledgeAppearances}
+        onRedactAppearances={onRedactAppearances}
         exportState={exportState}
+        pageCount={docInfo?.pageCount ?? 0}
+        exportFormat={exportFormat}
+        onFormatChange={setExportFormat}
         onApprove={(v) => dispatchReview({ type: v ? 'approve' : 'revoke-approval' })}
         onExport={() => void startExport()}
         onClose={() => {

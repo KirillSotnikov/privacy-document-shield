@@ -3,8 +3,11 @@
  *
  * - The PDF.js worker, fonts, CMaps and wasm decoders are served from this
  *   origin; nothing is loaded from a CDN.
- * - Only the page raster is produced: no text layer, annotation/form layer,
- *   XFA or scripting. PDF JavaScript is never executed (the app has no
+ * - Only the page raster is produced: no text layer, HTML annotation/form layer,
+ *   XFA or scripting. Annotation and form-field *appearances* are drawn into the
+ *   raster (AnnotationMode.ENABLE, set explicitly for every render), so the
+ *   preview, OCR detection and the export all see the same pixels; see
+ *   inspection/annotationAppearance.ts for how those areas are reported. PDF JavaScript is never executed (the app has no
  *   scripting sandbox enabled) and the PDF's text layer is never used.
  * - Encrypted PDFs are rejected; page count is limited; render scale is
  *   constrained by the per-page pixel budget before rendering.
@@ -16,10 +19,11 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PixelBox, RenderedPage } from '../../types/contracts';
 import type { DocumentFinding } from '../detection/types';
 import { inspectPdf } from '../inspection/pdfInspect';
+import { findAppearanceRegions, type AnnotationBox, type PageAppearanceResult } from '../inspection/annotationAppearance';
 import { SafeError } from '../intake/errors';
 import type { ResourceLimits } from '../intake/limits';
 import { constrainedPdfScale, orientationOf } from './geometry';
-import { createPageCanvas } from './image';
+import { createPageCanvas, releaseCanvas } from './image';
 
 export interface PageSize {
   /** Size of the full-resolution raster (OCR / export). */
@@ -44,6 +48,12 @@ export interface PdfHandle {
   textItems(pageIndex: number): Promise<NativeTextItem[]>;
   /** Hidden-content inspection (metadata, attachments, scripts, …). */
   inspect(): Promise<DocumentFinding[]>;
+  /**
+   * Areas where annotation or form-field appearances change the page raster
+   * (compares renders with and without annotations at export resolution).
+   * Throws SafeError('render-failed') when the page cannot be analysed.
+   */
+  annotationAppearance(pageIndex: number): Promise<PageAppearanceResult>;
   destroy(): Promise<void>;
 }
 
@@ -157,7 +167,13 @@ export async function openPdf(bytes: Uint8Array, limits: ResourceLimits): Promis
     return size;
   };
 
-  const draw = async (pageIndex: number, scale: number, width: number, height: number) => {
+  const draw = async (
+    pageIndex: number,
+    scale: number,
+    width: number,
+    height: number,
+    annotationMode: number = pdfjs.AnnotationMode.ENABLE,
+  ) => {
     const page = await doc.getPage(pageIndex + 1);
     const canvas = createPageCanvas();
     try {
@@ -165,7 +181,7 @@ export async function openPdf(bytes: Uint8Array, limits: ResourceLimits): Promis
       canvas.height = height;
       const ctx = canvas.getContext('2d', { alpha: false });
       if (!ctx) throw new SafeError('render-failed');
-      await page.render({ canvas, canvasContext: ctx, viewport: page.getViewport({ scale }), background: '#ffffff' })
+      await page.render({ canvas, canvasContext: ctx, viewport: page.getViewport({ scale }), background: '#ffffff', annotationMode })
         .promise;
       return canvas;
     } catch (err) {
@@ -219,6 +235,57 @@ export async function openPdf(bytes: Uint8Array, limits: ResourceLimits): Promis
         }
       }),
     inspect: () => enqueue(() => inspectPdf(doc, bytes)),
+    annotationAppearance: (pageIndex) =>
+      enqueue(async (): Promise<PageAppearanceResult> => {
+        let withA: HTMLCanvasElement | null = null;
+        let withoutA: HTMLCanvasElement | null = null;
+        try {
+          const size = await sizeOf(pageIndex);
+          const page = await doc.getPage(pageIndex + 1);
+          let boxes: AnnotationBox[];
+          try {
+            const viewport = page.getViewport({ scale: size.scale });
+            const anns = (await page.getAnnotations({ intent: 'display' })) as {
+              subtype?: string;
+              rect?: number[];
+              fieldType?: string;
+            }[];
+            boxes = anns
+              .filter((a) => a.subtype !== 'Popup')
+              .map((a) => {
+                const r = Array.isArray(a.rect) && a.rect.length === 4 ? a.rect : [NaN, NaN, NaN, NaN];
+                // Page rotation is a multiple of 90°, so two opposite corners still span the area.
+                const [x0, y0] = viewport.convertToViewportPoint(r[0]!, r[1]!) as number[];
+                const [x1, y1] = viewport.convertToViewportPoint(r[2]!, r[3]!) as number[];
+                const subtype = typeof a.subtype === 'string' ? a.subtype.slice(0, 40) : 'Other';
+                return {
+                  kind: subtype === 'Widget' ? ('form-field' as const) : ('annotation' as const),
+                  subtype,
+                  ...(typeof a.fieldType === 'string' ? { fieldType: a.fieldType.slice(0, 8) } : {}),
+                  box: { x0: x0!, y0: y0!, x1: x1!, y1: y1! },
+                };
+              });
+          } finally {
+            page.cleanup();
+          }
+          if (boxes.length === 0) return { pageIndex, annotations: 0, notVisible: 0, regions: [] };
+          // Both renders go through the same code path and resolution as the export raster.
+          withA = await draw(pageIndex, size.scale, size.widthPx, size.heightPx, pdfjs.AnnotationMode.ENABLE);
+          withoutA = await draw(pageIndex, size.scale, size.widthPx, size.heightPx, pdfjs.AnnotationMode.DISABLE);
+          const read = (c: HTMLCanvasElement) => {
+            const ctx = c.getContext('2d');
+            if (!ctx) throw new SafeError('render-failed');
+            return ctx.getImageData(0, 0, size.widthPx, size.heightPx).data;
+          };
+          const { regions, notVisible } = findAppearanceRegions(pageIndex, read(withA), read(withoutA), size.widthPx, size.heightPx, boxes);
+          return { pageIndex, annotations: boxes.length, notVisible, regions };
+        } catch (err) {
+          throw err instanceof SafeError ? err : new SafeError('render-failed');
+        } finally {
+          releaseCanvas(withA);
+          releaseCanvas(withoutA);
+        }
+      }),
     renderPage: (pageIndex) =>
       enqueue(async (): Promise<RenderedPage> => {
         try {
